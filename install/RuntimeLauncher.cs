@@ -15,7 +15,8 @@ internal static class RuntimeLauncher {
     if(!automatic&&(args.Length>1||(args.Length==1&&args[0]!="--uninstall")))return 2;
     try {
       using(var mutex=new System.Threading.Mutex(false,"Local\\CodexAccountMenuRuntimeLaunch")) {
-        if(!mutex.WaitOne(0))return 1;
+        // Contention is not a completed attachment attempt.
+        if(!mutex.WaitOne(0))return 75;
         try {
           string operation=automatic?" --auto "+args[1]+" "+args[2]:args.Length==1?" --uninstall":"";
           var info=new ProcessStartInfo(Path.Combine(root,"runtime","node.exe"),"\""+Path.Combine(root,"src","runtime-launch.cjs")+"\""+operation){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};

@@ -1,6 +1,6 @@
 # Codex 头像账号菜单
 
-当前版本：0.6.0-preview.10。Windows x64 官方商店版 Codex 的社区运行时接入程序，MIT 开源。
+当前版本：0.6.0-preview.11。Windows x64 官方商店版 Codex 的社区运行时接入程序，MIT 开源。
 
 [下载安装包](https://gitee.com/sssugar0310/codex-account-menu/releases) · [报告问题](https://gitee.com/sssugar0310/codex-account-menu/issues) · [版本记录](CHANGELOG.md) · [安全说明](SECURITY.md)
 

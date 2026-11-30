@@ -10,13 +10,13 @@ const {checkCompatibility}=require('./compatibility.cjs');
 const { verifyListener, CdpConnection } = require('./runtime-ui.cjs');
 const { atomic } = require('./vault.cjs');
 const autoStart=require('./auto-start.cjs');
-const {restoreResult}=require('./window-state.cjs');
+const {restoreResult,waitVisible}=require('./window-state.cjs');
 const base = path.resolve(__dirname, '..');
 const data = path.join(process.env.LOCALAPPDATA, 'CodexAccountMenu');
 const sessions = path.join(data, 'RuntimeSessions');
 const activeFile = path.join(sessions, 'active.json');
 const settingsFile=path.join(data,'integration.json');
-const runtimeVersion = '0.6.0-preview.10';
+const runtimeVersion = '0.6.0-preview.11';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function powershell(source, input = {}) {
   return new Promise((resolve, reject) => {
@@ -309,7 +309,7 @@ async function launch({ probe = false, auto = null } = {}) {
 }
 async function originalRoots(info){return (await powershell(`$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;$all=@(Get-CimInstance Win32_Process -Filter "Name='ChatGPT.exe'"|Where-Object{$_.ExecutablePath-eq$p.appExe-and$_.SessionId-eq(Get-Process -Id $PID).SessionId-and$_.CommandLine-notmatch'--user-data-dir'});$ids=@($all|ForEach-Object{$_.ProcessId});ConvertTo-Json -InputObject @($all|Where-Object{$_.ParentProcessId-notin$ids}|ForEach-Object{@{pid=[int]$_.ProcessId}}) -Compress`,info))||[];}
 async function originalPresent(info){return await powershell(`$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;[bool]@(Get-CimInstance Win32_Process -Filter "Name='ChatGPT.exe'"|Where-Object{$_.ExecutablePath-eq$p.appExe-and$_.SessionId-eq(Get-Process -Id $PID).SessionId-and$_.CommandLine-notmatch'--user-data-dir'}).Count|ConvertTo-Json`,info);}
-async function confirmVisiblePage(plan){
+async function visiblePage(plan){
   const targets=await(await fetch(`http://127.0.0.1:${plan.debugPort}/json/list`,{signal:AbortSignal.timeout(3000)})).json();
   for(const target of targets.filter(t=>t.type==='page'&&t.url.startsWith('app://-/'))){
     if(new URL(target.webSocketDebuggerUrl).port!==String(plan.debugPort))continue;
@@ -319,8 +319,9 @@ async function confirmVisiblePage(plan){
       if(!r.exceptionDetails&&r.result?.value===true)return true;
     }finally{c.close();}
   }
-  const error=Error('MANAGED_WINDOW_UNRESPONSIVE');error.preserveSession=true;throw error;
+  return false;
 }
+async function confirmVisiblePage(plan){return waitVisible(()=>visiblePage(plan));}
 module.exports = { packageInfo, launch, powershell, confirmVisiblePage };
 if (require.main === module) {
   const args=process.argv.slice(2),automatic=args[0]==='--auto';

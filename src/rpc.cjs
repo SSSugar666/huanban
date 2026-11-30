@@ -114,6 +114,12 @@ class NativeRpc {
           resolve();
         });
       });
+    // A descendant can retain an inherited output handle after the native
+    // helper exits. This private RPC client is finished; release its pipes so
+    // the account operation and its hosting process can actually terminate.
+    this.child.stdin.destroy();
+    this.child.stdout.destroy();
+    this.child.stderr?.destroy();
     this.fail();
   }
 }

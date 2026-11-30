@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0-preview.11
+
+- Return a distinct launcher-busy exit code and retain a bounded retry opportunity for a freshly opened original. Do not permanently consume its attachment attempt when another launch owns the mutex.
+- Keep only one dispatch per PID/birth in flight. Genuine completed failures are not retried by unmanaged-window foreground events; older windows and PID reuse retain the existing protections.
+- Wait briefly for a restored renderer to become visible instead of treating its first hidden animation frame as a permanent startup failure. Persistently hidden windows still fail readiness.
+- Release private native RPC pipes after shutdown, including output handles retained by descendants, so finished account helpers do not keep their host process alive.
+
 ## 0.6.0-preview.10
 
 - Seed the renderer with a public account snapshot before mounting its menu; push complete state updates without an extra list round trip.

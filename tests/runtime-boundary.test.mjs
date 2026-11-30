@@ -6,9 +6,20 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import {spawnSync} from 'node:child_process';
+import {PassThrough} from 'node:stream';
 const require = createRequire(import.meta.url);
 const { CdpConnection, verifyListener, publicFailure } = require('../src/runtime-ui.cjs');
 const { RuntimeService } = require('../src/runtime-service.cjs');
+const {NativeRpc}=require('../src/rpc.cjs');
+
+test('closing an exited private RPC client releases output pipes still held by descendants',async()=>{
+  const rpc=Object.create(NativeRpc.prototype);
+  rpc.pending=new Map();rpc.lines={close(){}};
+  rpc.child={exitCode:0,stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough(),kill(){throw Error('Exited helper must not be killed again')}};
+  await rpc.close();
+  assert.equal(rpc.closed,true);
+  for(const stream of [rpc.child.stdin,rpc.child.stdout,rpc.child.stderr])assert.equal(stream.destroyed,true);
+});
 
 test('compiled listener verification accepts its exact loopback owner and rejects wrong path, PID and birth',
   {skip:process.platform!=='win32'},async()=>{

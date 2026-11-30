@@ -39,13 +39,34 @@ internal static class RuntimeWatcher {
     }catch{return false;}
   }
   static readonly object AttemptLock=new object();
+  static readonly Dictionary<int,long> InFlight=new Dictionary<int,long>();
+  static readonly Dictionary<int,DateTime> RetryAfter=new Dictionary<int,DateTime>();
+  static bool FinishDispatch(int pid,long ticks,int exitCode) {
+    lock(AttemptLock){
+      long current;
+      if(!InFlight.TryGetValue(pid,out current)||current!=ticks)return false;
+      InFlight.Remove(pid);
+      if(exitCode!=75)return false;
+      if(Attempted.TryGetValue(pid,out current)&&current==ticks)Attempted.Remove(pid);
+      Wakes.Remove(pid);RetryAfter[pid]=DateTime.UtcNow.AddSeconds(2);
+      return true;
+    }
+  }
   static void Dispatch(Process process,string launcher,string root){
     DispatchIdentity(process.Id,process.StartTime.ToUniversalTime().Ticks,launcher,root);
   }
   static void DispatchIdentity(int pid,long ticks,string launcher,string root,bool repeat=false){
-    lock(AttemptLock){long previous;DateTime last;if(repeat){if(Wakes.TryGetValue(pid,out last)&&(DateTime.UtcNow-last).TotalSeconds<3)return;Wakes[pid]=DateTime.UtcNow;}else if(Attempted.TryGetValue(pid,out previous)&&previous==ticks)return;Attempted[pid]=ticks;}
+    lock(AttemptLock){long previous;DateTime last;
+      if(InFlight.TryGetValue(pid,out previous)&&previous==ticks)return;
+      if(RetryAfter.TryGetValue(pid,out last)&&DateTime.UtcNow<last)return;
+      if(repeat){if(Wakes.TryGetValue(pid,out last)&&(DateTime.UtcNow-last).TotalSeconds<3)return;Wakes[pid]=DateTime.UtcNow;}else if(Attempted.TryGetValue(pid,out previous)&&previous==ticks)return;
+      Attempted[pid]=ticks;InFlight[pid]=ticks;
+    }
     var start=new ProcessStartInfo(launcher,"--auto "+pid.ToString(CultureInfo.InvariantCulture)+" "+ticks.ToString(CultureInfo.InvariantCulture)){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root};
-    using(Process.Start(start)){}
+    try {
+      var child=Process.Start(start);
+      System.Threading.ThreadPool.QueueUserWorkItem(_=>{try{child.WaitForExit();FinishDispatch(pid,ticks,child.ExitCode);}catch{FinishDispatch(pid,ticks,1);}finally{child.Dispose();}});
+    }catch{FinishDispatch(pid,ticks,1);throw;}
   }
   static string Command(string exe){return "\""+exe+"\"";}
   static bool Enabled(string settings){try{var s=Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(settings));return Convert.ToInt32(s["format"])==1&&Convert.ToBoolean(s["enabled"]);}catch{return false;}}
@@ -60,7 +81,12 @@ internal static class RuntimeWatcher {
       string programs=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),exe=Path.Combine(programs,@"WindowsApps\OpenAI.Codex_26.1120.6357.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe");
       DateTime now=DateTime.UtcNow;
       if(!Candidate(exe,programs,1,1,now.AddSeconds(-2),now,false)||Candidate(exe,programs,2,1,now,now,false)||Candidate(exe,programs,1,1,now.AddSeconds(-31),now,false)||Candidate(exe,programs,1,1,now,now,true)||Candidate(exe.Replace("OpenAI.Codex_","Other.Codex_"),programs,1,1,now,now,false)||Candidate(exe,programs,1,1,now.AddSeconds(1),now,false))throw new Exception();
-      File.WriteAllText(report,"{\"ok\":true,\"recentOriginalOnly\":true,\"otherSessionRejected\":true,\"noRepeatForSameProcess\":true,\"originalAppTouched\":false}");return 0;
+      Attempted[123]=456;InFlight[123]=456;
+      if(!FinishDispatch(123,456,75)||Attempted.ContainsKey(123)||InFlight.ContainsKey(123)||!RetryAfter.ContainsKey(123))throw new Exception();
+      Attempted[123]=456;InFlight[123]=456;
+      if(FinishDispatch(123,456,1)||!Attempted.ContainsKey(123))throw new Exception();
+      InFlight[123]=789;if(FinishDispatch(123,456,75)||InFlight[123]!=789)throw new Exception();
+      File.WriteAllText(report,"{\"ok\":true,\"recentOriginalOnly\":true,\"otherSessionRejected\":true,\"noRepeatForSameProcess\":true,\"busyDispatchRetried\":true,\"realFailureNotRetried\":true,\"pidReuseRejected\":true,\"originalAppTouched\":false}");return 0;
     }catch{return 1;}
   }
   static int Main(string[] args){
@@ -89,9 +115,10 @@ internal static class RuntimeWatcher {
                 if(process.SessionId!=session||GetWindow(window,4)!=IntPtr.Zero)return;
                 var name=new System.Text.StringBuilder(128);GetClassName(window,name,128);
                 if(name.ToString()!="Chrome_WidgetWin_1"||!IsWindowVisible(window))return;
-                if(!Candidate(process.MainModule.FileName,programs,session,session,process.StartTime.ToUniversalTime(),DateTime.UtcNow,false)&&!KnownManaged(process))return;
+                bool managed=KnownManaged(process);
+                if(!Candidate(process.MainModule.FileName,programs,session,session,process.StartTime.ToUniversalTime(),DateTime.UtcNow,false)&&!managed)return;
                 if(PrivateProfile(process))return;
-                DispatchIdentity(process.Id,process.StartTime.ToUniversalTime().Ticks,launcher,root,true);
+                DispatchIdentity(process.Id,process.StartTime.ToUniversalTime().Ticks,launcher,root,managed);
               }
             }catch{}
           };
@@ -114,7 +141,7 @@ internal static class RuntimeWatcher {
                   if(!PrivateProfile(process))Dispatch(process,launcher,root);
                 }catch{}
               }
-              lock(AttemptLock)foreach(int pid in new List<int>(Attempted.Keys))if(!live.Contains(pid)){Attempted.Remove(pid);Wakes.Remove(pid);PrivateProfiles.Remove(pid);}
+              lock(AttemptLock)foreach(int pid in new List<int>(Attempted.Keys))if(!live.Contains(pid)){Attempted.Remove(pid);Wakes.Remove(pid);PrivateProfiles.Remove(pid);RetryAfter.Remove(pid);}
             }
             Thread.Sleep(25);
           }
