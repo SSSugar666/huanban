@@ -1,0 +1,134 @@
+# Changelog
+
+## 0.6.0-preview.7
+
+- Keep the installer completion window visible until Finish is clicked instead of closing it after 1.5 seconds.
+- Distinguish installed components from a successful client launch, and write versioned installation/launch results so a launch failure is not misreported as a failed installation.
+- Add an isolated completion-window check covering visible feedback, enabled Finish, and closing by user action without touching the original app.
+
+## 0.6.0-preview.6
+
+- Require a visible, restored native window and a responsive visible renderer before reporting startup success. Explicitly show the original GUI from the hidden helper; isolate Electron as well as Chromium in anonymous probes.
+- Preserve an identified managed session on verification failure instead of launching a competing GUI. Distinguish Windows foreground denial from missing, hidden or unresponsive windows, and wait for default-profile GUI children to exit before replacement.
+- Observe ordinary per-user show/foreground window events in addition to cold-start polling. Only a verified, fresh redundant root can receive normal shutdown; existing tasks and arbitrary process names are not a shutdown scope.
+- Keep `--install-only` free of background process launches, preventing callers that wait for the install process tree from waiting indefinitely on its companion.
+- Verify native anonymous-window cold start, three minimize/restore cycles, three hide/restore cycles, close-state detection and user-level window events. A physical reboot and actual signed-in original-icon relaunch still need separate field verification.
+
+## 0.6.0-preview.4
+
+- Add a per-user sign-in companion so newly opened original Codex windows can attach without remembering another shortcut. A normal restart may be needed to load the per-process bridge; this is not zero-restart injection.
+- Bind automatic restart to the exact PID/birth, current Windows session, signed original path and 30-second startup window. Preserve running managed versions, private-profile probes, older windows and changed targets; attempt each process only once.
+- Focus an existing managed window by its verified native identity, including a hidden tray window, instead of invoking system app activation that could show another unmanaged instance.
+- Register/update the companion during installation and remove its owned Run value on uninstall. No Windows service, elevation, original-binary edits or model proxy is added.
+
+## 0.6.0-preview.3
+
+- Align quota circles across current and inactive accounts by reserving the same remove-action gutter on every row.
+- Keep names and emails within their own column at narrow native-menu widths, with equal row spacing and no horizontal overflow. Move plan information to the account tooltip to leave room for names.
+- Verify row geometry at 230px and 280px menu widths, including a long name, a three-digit quota, and changing the selected account.
+
+## 0.6.0-preview.2
+
+- Match an email-only current-account fallback to its unique saved/native-reference row, preventing a third synthetic account and the incorrect unsaved-account prompt. Ambiguous workspaces retain their distinct rows without guessing their identity.
+- Remove the account checkmark. Highlight only the selected account name in green; email, plan, quota rings and background retain their ordinary styling.
+- Add regressions for metadata fallback, repeated-current-account rendering, same-email workspace ambiguity and the name-only selection appearance.
+
+## 0.6.0-preview.1
+
+- Make the Windows installer self-contained: a local feature setting replaces the dependency on a personally created cloud plugin. No ZIP upload, AI-assisted second installation or separately installed Node is needed.
+- Check the installed native protocol in an isolated Home before requesting a normal original-app restart, and recheck after a package/engine change.
+- Preserve the original native account as a stable public reference. Obtain its current token on demand through a native helper; do not copy its credential store into the account vault. An official added login can replace this reference.
+- Add a Windows Installed Apps uninstall entry with normal-close handling, bounded component paths and retained encrypted account data.
+- Retain the existing compact avatar menu and two quota rings. Instantaneous switching and zero UI refresh are still not guaranteed.
+
+## 0.5.0-preview.5
+
+- Treat native cache deletion/recreation as a reason to refresh authoritative plugin inventory, rather than as uninstall. Explicit plugin config changes still invalidate immediately; account actions always verify installation state.
+- Cache credential-free public account snapshots against the encrypted store's file identity and modification stamp. Reopening the menu does not require repeated DPAPI decryption.
+- Preload inventory and public snapshots before UI attachment, and serve confirmed presentation state while metadata refreshes in the background.
+- Queue a follow-up menu read when a newer state arrives during an in-flight request so an outdated disabled result cannot leave the controls missing.
+
+## 0.5.0-preview.4
+
+- Fingerprint the account plugin's actual config and manifest contents instead of treating every cache rewrite or unrelated config save as disablement. Preserve fail-closed handling for real state changes.
+- Keep quota reads off the switch path and preserve per-account cached snapshots when selecting the next identity. Reuse transaction authorization only while the verified plugin state remains valid.
+- Use the original menu font and color with avatar/name on the left and two small quota rings on the right. Reset times appear on hover. Remove card backgrounds, bars, loading paragraphs and the redundant local-account heading.
+- Avoid a duplicate current-account checkmark while native identity metadata is loading.
+- Continue forwarding real native account-change notifications: the original client resets conversation caches on these events. This release does not promise zero UI refresh or instantaneous switching.
+- Reuse identical, hash-verified bundled Node bytes across version directories to avoid another large runtime copy during an update.
+
+## 0.5.0-preview.2
+
+- Wait for asynchronous idle-thread unload before switching, with bounded waiting and active-task refusal.
+- Group the current account and saved accounts in the avatar menu, showing separate five-hour/weekly remaining usage and reset times from native metadata reads. Inactive-account reads run in isolated helpers and do not change the current login.
+- Unsaved native accounts are identified as current and need an official login before they can be selected again; no original credentials are imported.
+
+- Open official OAuth authorization URLs with Windows ShellExecute and await its result. Starting Explorer alone no longer counts as opening the login page.
+- Keep failed browser dispatches retryable in the existing avatar menu without creating another login session or exposing authorization URLs to the renderer.
+- Upgrade this project's desktop shortcut to the new runtime directory while preserving unrelated shortcuts; reuse only the matching runtime revision.
+- Real logged-in avatar mounting is now observed. Real two-account switching and token renewal remain unverified.
+
+## 0.5.0-preview.1 — installer revision 1
+
+- Validate extracted files before committing the installation directory and retry transient Windows access/sharing errors for a bounded period. Do not change permissions or elevate.
+- Serialize concurrent installers and write complete setup failures to a diagnostic file instead of truncating the path in the window.
+- Exercise real extraction, directory commit, repeated installation, modified-file rejection and bounded retry behavior during package checks. Installation-only validation does not restart the original app.
+
+## 0.5.0-preview.1
+
+- Replace protected-file installation with an ordinary-user runtime bridge using the original registered Windows execution alias.
+- Preserve the original executable, ASAR, package identity, native data paths and model network destinations.
+- Add a native CLI stdio adapter with private RPC correlation, host-owned refresh handling and turn admission during switches.
+- Attach the existing avatar-only UI through a random loopback debugger port after validating the exact original process, start time and main frame.
+- Restrict GUI process handle inheritance so the launcher can exit without owning the GUI's result pipes.
+- Package a per-user installer and an entry that opens the installed original app; existing same-name plugin records remain usable as the feature switch.
+- Real isolated original-app launch, UI-script attachment and disabled-action denial have been verified. Real logged-in avatar mounting, two-account end-to-end switching and long-lived refresh remain pending.
+
+## Unreleased
+
+- Actual in-place installation on this machine's Store package 26.1120.6357.0 failed with Win32 error 5; original hashes and signature remain unchanged. The feature is not available on this installation.
+- Probe archive write access before any app shutdown, record failure phase and Windows error code, and provide an explicit incompatibility message.
+- Add a non-writing elevated `--probe` diagnostic; successful privilege activation did not grant the archive write handle on this machine.
+
+## 0.4.0-preview.1
+
+- Start first-time integration directly from the installer without an extra install confirmation.
+- Connect the installer to guarded startup verification and ordinary-user package reactivation.
+- Request normal shutdown through Windows Restart Manager, restricted to the exact original main GUI processes; never force shutdown. Cancelled authorization and failed preflight leave the running app open.
+- Restore and reopen original files after a failed startup where normal shutdown succeeds.
+- Hide avatar controls immediately on plugin-state invalidation, ignore stale UI responses, and observe atomic configuration replacements.
+- Recheck plugin state before login dispatch, including when disabled during credential renewal.
+- Package the switch plugin and first-time installer separately. ZIP upload does not automatically execute native installation code.
+- Real Store-package startup, native avatar mounting, real-account A → B → A and renewal remain pending acceptance.
+
+## 0.3.0-preview.1
+
+- Bind avatar controls and new account actions to native installed/enabled plugin state.
+- Observe native plugin mutations, cache changes and configuration changes; verify state again on interaction.
+- Use a separate native metadata connection on the original home, avoiding the selected external account's in-memory auth.
+- Add a one-time guarded loader installer with startup verification and attempted restore on failure.
+- Provide a small switch plugin without the installer wrapper. The loader stays installed when the plugin is removed.
+- Actual original-app startup, live uninstall behavior and two-account acceptance remain pending.
+
+## 0.2.0-preview.1
+
+- Uploadable local plugin package wrapping the reversible in-place patch installer.
+- Embedded runtime for the original app, preserving its native home and environment.
+- Fixed-path privileged worker with durable backups, hash checks, rollback and explicit restore.
+- Separate renderer-ready and avatar-controls-mounted diagnostics.
+- Original Store package write/startup and real multi-account acceptance are pending.
+- Plugin removal does not restore application files automatically; restore first.
+
+## 0.1.0-preview.1
+
+- Windows private app-copy installer with semantic compatibility detection.
+- Avatar menu integration for official browser login and manual account selection.
+- All added controls stay inside the existing avatar dropdown; adding an account
+  saves it without changing the current identity.
+- CurrentUser DPAPI vault and isolated native login/refresh helpers.
+- Busy-thread checks, idle connection clearing, identity verification and uncertain
+  outcome reconciliation.
+- Synthetic protocol, failure-path and Windows encryption tests.
+
+Preview: real multi-account acceptance remains pending. No supported-version claim
+is implied by structural discovery alone.

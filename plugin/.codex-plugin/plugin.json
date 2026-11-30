@@ -1,0 +1,19 @@
+{
+  "name": "codex-account-menu",
+  "version": "0.5.0-preview.5",
+  "description": "配合本机启动桥，在原版头像菜单添加和切换账号。停用或卸载关闭功能。真实双账号仍待验收。",
+  "author": {
+    "name": "haoyuaurinova"
+  },
+  "license": "MIT",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Codex 头像账号菜单",
+    "shortDescription": "由本地启动桥识别插件状态，控制原版头像菜单",
+    "longDescription": "本机启动桥通过原版注册入口启动签名客户端，不修改原程序文件，不创建客户端副本。首次接入正常重开一次，日常从头像菜单添加并选择账号，停用或卸载本插件撤掉功能。普通插件 ZIP 不会自动运行本机接入程序；已有同名插件可以继续作为开关，无需重复上传。需通过配套入口启动原版以加载控制桥。原版临时窗口的桥接和匿名禁用检查已通过，真实头像账号操作、双账号与续期仍待验收。",
+    "developerName": "haoyuaurinova",
+    "category": "Developer tools",
+    "capabilities": ["Read", "Write"],
+    "defaultPrompt": ["检查头像账号菜单加载状态", "解释当前插件开关状态"]
+  }
+}

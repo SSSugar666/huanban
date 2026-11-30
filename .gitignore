@@ -1,0 +1,13 @@
+node_modules/
+.build/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+*.dpapi
+auth.json
+accounts.json
+runtime-plan.json
+runtime-launch-result.json
+runtime-setup-result.json
