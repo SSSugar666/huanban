@@ -23,7 +23,7 @@ function fixture() {
   return {
     context,
     sent,
-    run: (name, receiver) => vm.runInContext(bridgeScript(name, receiver), context),
+    run: (name, receiver, snapshot) => vm.runInContext(bridgeScript(name, receiver, snapshot), context),
   };
 }
 test('reconnection preserves the menu API reference and resolves old pending work without replay', async () => {
@@ -48,6 +48,17 @@ test('reconnection preserves the menu API reference and resolves old pending wor
   assert.equal((await next).data.enabled, true);
   f.context.receiver2({ type: 'changed', state: { enabled: false } });
   assert.equal(notifications.at(-1).enabled, false);
+});
+
+test('initial public snapshot is available before menu mount and tracks pushed changes', () => {
+  const f = fixture();
+  f.run('binding1', 'receiver1', {enabled:true,accounts:[{id:'example-public-id',name:'Example'}]});
+  const api=f.context.localAccountMenu;
+  assert.equal(api.getSnapshot().accounts.length,1);
+  assert.equal(f.sent.length,0);
+  f.context.receiver1({type:'changed',state:{enabled:false}});
+  assert.equal(api.getSnapshot().enabled,false);
+  assert.equal(api.getSnapshot().accounts,undefined);
 });
 test('bridge installation ignores subframes and remote documents', () => {
   for (const remote of [true, false]) {

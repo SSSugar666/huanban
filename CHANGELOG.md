@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0-preview.10
+
+- Seed the renderer with a public account snapshot before mounting its menu; push complete state updates without an extra list round trip.
+- Reconnect immediately after a renderer context closes, retry startup attachment every 100 ms for 15 seconds, and remove duplicate listener verification within one scan. Original-window startup may still require normal attachment/restart; this is not a native preinstalled menu.
+- Verify the loopback listener through Windows IP Helper in packaged builds, retaining exact PID/executable/birth checks without PowerShell's TCP inventory startup cost.
+- Reconcile account DOM in place, retain pointer/focus targets and saved-account order, and show switching progress within the existing add row rather than resizing the menu.
+- When startup restoration finds the selected identity already logged in, verify it and retain the native session rather than logging in again and refreshing subscriptions unnecessarily.
+- Use a small local CurrentUser DPAPI helper in packaged builds instead of starting PowerShell for every encrypted-vault read/write. Keep identical entropy/format and validate cross-reading with existing encrypted data; source-only runs retain the previous implementation.
+- Preserve running-task checks, native identity confirmation and encrypted commits before reporting a successful switch. This reduces local overhead; native authentication and conversation refresh still take time.
+
 ## 0.6.0-preview.8
 
 - Restrict avatar-menu ownership to an app-server launched directly by the official desktop process. Tool helpers that inherit the CLI override remain transparent and cannot replace the desktop bridge.

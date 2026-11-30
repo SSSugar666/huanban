@@ -117,9 +117,11 @@ function verifyListener(port, pid, appExe, created) {
     )
       return reject(Error('INVALID_GUI_IDENTITY'));
     const source = `$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;$c=@(Get-NetTCPConnection -State Listen -LocalPort ${port} -ErrorAction Stop);$w=Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}';if($c.Count -ne 1 -or $c[0].LocalAddress -ne '127.0.0.1' -or $c[0].OwningProcess -ne ${pid} -or $w.ExecutablePath -ne $p.appExe -or ($p.created -and $w.CreationDate.ToUniversalTime().ToString('o') -ne $p.created)){exit 1}`;
+    const helper = path.join(__dirname, '..', 'bin', 'ListenerIdentity.exe');
+    const nativeHelper = fs.existsSync(helper);
     const check = spawn(
-      'powershell.exe',
-      [
+      nativeHelper ? helper : 'powershell.exe',
+      nativeHelper ? [] : [
         '-NoProfile',
         '-NonInteractive',
         '-EncodedCommand',
@@ -145,7 +147,7 @@ function verifyListener(port, pid, appExe, created) {
       reject(Error('LISTENER_IDENTITY_TIMEOUT'));
     }, 8000);
     check.stdin.on('error', () => {});
-    check.stdin.end(JSON.stringify({ appExe, created }));
+    check.stdin.end(JSON.stringify({ port, pid, appExe, created }));
     check.once('error', () => {
       clearTimeout(timer);
       reject(Error('LISTENER_IDENTITY_UNKNOWN'));
@@ -156,7 +158,7 @@ function verifyListener(port, pid, appExe, created) {
     });
   });
 }
-function bridgeScript(binding, receiver) {
+function bridgeScript(binding, receiver, snapshot) {
   return `(()=>{
     if(window!==window.top||location.protocol!=='app:'||location.host!=='-')return;
     const key=Symbol.for('codex-account-menu:runtime-ui:v1');
@@ -165,14 +167,16 @@ function bridgeScript(binding, receiver) {
     state.pending.clear();
     if(state.receiver&&state.receiver!==${JSON.stringify(receiver)})delete globalThis[state.receiver];
     state.receiver=${JSON.stringify(receiver)};
+    ${snapshot === undefined ? '' : `state.snapshot=${JSON.stringify(snapshot)};`}
     state.send=v=>globalThis[${JSON.stringify(binding)}](JSON.stringify(v));
     Object.defineProperty(globalThis,${JSON.stringify(receiver)},{configurable:true,value:event=>{
-      if(event.type==='changed'){for(const f of state.listeners)f(event.state);return}
+      if(event.type==='changed'){state.snapshot=event.state;for(const f of state.listeners)f(event.state);return}
       const p=state.pending.get(event.requestId);if(p){state.pending.delete(event.requestId);clearTimeout(p.timer);p.resolve(event.result)}
     }});
     state.api=state.api||Object.freeze({
       request:(action,id)=>new Promise(resolve=>{const requestId=crypto.randomUUID();const timer=setTimeout(()=>{state.pending.delete(requestId);resolve({ok:false,message:'本机连接暂时不可用，请稍后再试。'})},20*60*1000);state.pending.set(requestId,{resolve,timer});state.send({type:'request',requestId,action,id})}),
       report:status=>state.send({type:'status',status}),
+      getSnapshot:()=>state.snapshot,
       onChanged:f=>{state.listeners.add(f);return()=>state.listeners.delete(f)}
     });
     globalThis.localAccountMenu=state.api;
@@ -244,7 +248,10 @@ async function attachMenu(target, service, log) {
     });
     if (ready.result?.value !== true) throw Error('DOCUMENT_NOT_READY');
     await connection.call('Runtime.addBinding', { name: binding, executionContextId: contextId });
-    const bootstrap = bridgeScript(binding, receiver);
+    // Populate public account metadata before mounting, instead of first
+    // displaying the native header and waiting for a second CDP round trip.
+    const snapshot = await service.list();
+    const bootstrap = bridgeScript(binding, receiver, snapshot);
     const injected = await connection.call('Runtime.evaluate', {
       contextId,
       expression:
@@ -260,13 +267,21 @@ async function attachMenu(target, service, log) {
       !injected.result?.value?.bridge
     )
       throw Error('MENU_SCRIPT_UNAVAILABLE');
-    const changed = (state) =>
+    let revision = 0;
+    const changed = async (state) => {
+      const own = ++revision;
+      let snapshot = state;
+      try {
+        if (state.enabled !== false) snapshot = await service.list();
+      } catch { return; }
+      if (own !== revision) return;
       void connection
         .call('Runtime.evaluate', {
           contextId,
-          expression: `globalThis[${JSON.stringify(receiver)}]?.(${JSON.stringify({ type: 'changed', state })})`,
+          expression: `globalThis[${JSON.stringify(receiver)}]?.(${JSON.stringify({ type: 'changed', state: snapshot })})`,
         })
         .catch(() => {});
+    };
     service.on('changed', changed);
     changed({ enabled: service.gate.enabled });
     connection.once('closed', () => service.off('changed', changed));
@@ -279,6 +294,8 @@ async function attachMenu(target, service, log) {
 }
 async function startUi(planPath, service, log, onAttached = () => {}) {
   const clients = new Map();
+  let timer;
+  const rapidUntil = Date.now() + 15000;
   let busy = false,
     closed = false,
     verified = false;
@@ -288,9 +305,11 @@ async function startUi(planPath, service, log, onAttached = () => {}) {
     try {
       const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
       if (!plan.guiPid || !plan.debugPort) return;
+      let checked = false;
       if (!verified) {
         await verifyListener(plan.debugPort, plan.guiPid, plan.appExe, plan.guiCreated);
         verified = true;
+        checked = true;
       }
       const response = await fetch(`http://127.0.0.1:${plan.debugPort}/json/list`, {
         signal: AbortSignal.timeout(3000),
@@ -301,26 +320,35 @@ async function startUi(planPath, service, log, onAttached = () => {}) {
         if (target.type !== 'page' || !target.url.startsWith('app://-/') || clients.has(target.id))
           continue;
         if (new URL(target.webSocketDebuggerUrl).port !== String(plan.debugPort)) continue;
-        await verifyListener(plan.debugPort, plan.guiPid, plan.appExe, plan.guiCreated);
+        if (!checked) {
+          await verifyListener(plan.debugPort, plan.guiPid, plan.appExe, plan.guiCreated);
+          checked = true;
+        }
         const connection = await attachMenu(target, service, log);
         if(closed||service.relay?.closed){connection.close();return;}
         clients.set(target.id, connection);
-        connection.once('closed', () => clients.delete(target.id));
+        connection.once('closed', () => {
+          clients.delete(target.id);
+          if (!closed) { clearTimeout(timer); timer = setTimeout(scan, 0); timer.unref(); }
+        });
         onAttached();
       }
     } catch {
       /* Original GUI continues unchanged while attachment is unavailable. */
     } finally {
       busy = false;
+      if (!closed) {
+        clearTimeout(timer);
+        timer = setTimeout(scan, clients.size ? 2000 : Date.now() < rapidUntil ? 100 : 500);
+        timer.unref();
+      }
     }
   };
-  const timer = setInterval(scan, 2000);
-  timer.unref();
   void scan();
   return {
     close() {
       closed = true;
-      clearInterval(timer);
+      clearTimeout(timer);
       for (const client of clients.values()) client.close();
     },
   };

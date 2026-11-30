@@ -63,6 +63,16 @@ class AccountController {
         if (v.uncertain) throw Error('SWITCH_UNCONFIRMED');
         const entry = await this.vault.freshEntry(v, id);
         await this.authorize();
+        if (restore) {
+          try {
+            await this.verify(entry);
+            return { confirmed: true, id };
+          } catch (error) {
+            // A normal native login may already be the selected account.
+            // Avoid resetting its subscriptions and causing an extra UI refresh.
+            if (!['IDENTITY_MISMATCH', 'SIGN_IN_REQUIRED'].includes(error.message)) throw error;
+          }
+        }
         if (v.activeId === id && !restore) {
           await this.verify(entry);
           return { confirmed: true, id };

@@ -34,9 +34,11 @@ function atomic(file, data) {
 function crypt(operation, data) {
   if (process.platform !== 'win32') return Promise.reject(Error('WINDOWS_REQUIRED'));
   return new Promise((resolve, reject) => {
+    const helper = path.join(__dirname, '..', 'bin', 'VaultCrypt.exe');
+    const nativeHelper = fs.existsSync(helper);
     const proc = spawn(
-      'powershell.exe',
-      [
+      nativeHelper ? helper : 'powershell.exe',
+      nativeHelper ? [] : [
         '-NoLogo',
         '-NoProfile',
         '-NonInteractive',

@@ -7,10 +7,10 @@
   let reportedMenu = false;
   let stateEpoch = 0;
   let readQueued=false;
-  let state = { accounts: [], connected: false, enabled: false },
+  let state = api.getSnapshot?.() ?? { accounts: [], connected: false, enabled: false },
     loading = false,
     message = '',
-    lastRead = 0,
+    lastRead = api.getSnapshot?.() ? Date.now() : 0,
     signature = '',
     menuRoot = null;
   const style = document.createElement('style');
@@ -23,6 +23,7 @@
   .cam-row[aria-current=true]{opacity:1}.cam-accounts{max-height:240px;overflow-y:auto;overflow-x:hidden}.cam-account-wrap{position:relative;padding-right:14px}.cam-forget{position:absolute;right:0;top:50%;transform:translateY(-50%);width:14px;height:24px;border:0;background:none;color:inherit;opacity:0;cursor:pointer;padding:0;font:inherit}.cam-account-wrap:hover .cam-forget,.cam-forget:focus-visible{opacity:.6}.cam-account-wrap .cam-row{min-width:0;padding:8px 4px 8px 10px}
   .cam-lines{min-width:0;flex:1}.cam-name{display:flex;align-items:baseline;gap:4px;min-width:0;white-space:nowrap}.cam-name-text,.cam-email{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cam-name-text{min-width:0;font-weight:500}.cam-email{font-size:.9em;opacity:.82;margin-top:2px}.cam-row[aria-current=true] .cam-name-text{color:var(--color-text-success,#16834a)}.cam-add{font-size:18px;width:22px;text-align:center;font-weight:300}
   .cam-status{font-size:11px;line-height:1.5;padding:5px 12px;max-width:300px;white-space:normal;opacity:.9}.cam-uncertain{color:#b66a18}
+  .cam-status[role=status]{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}.cam-section[aria-busy=true] .cam-row{cursor:progress}
   [data-cam-native-header]{display:none!important}.cam-quota-grid{display:flex;align-items:center;gap:6px;flex:0 0 58px;width:58px}.cam-quota{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1}.cam-quota svg{width:26px;height:26px;display:block}.cam-quota-track{stroke:currentColor;opacity:.15}.cam-quota-value{stroke:currentColor;opacity:.75;stroke-linecap:round}.cam-quota text{fill:currentColor;font:500 10px system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}.cam-quota-label{font-size:9px;opacity:.85}.cam-plan{flex:none;font-size:.75em;opacity:.8}.cam-save-current{font-size:.8em;padding-left:40px;opacity:.85}
   `;
   document.head.append(style);
@@ -59,6 +60,9 @@
     }
   }
   async function action(name, id) {
+    if (state.working || state.loginPending || state.uncertain) {
+      if (!['cancel', 'openLogin', 'reconcile'].includes(name)) return;
+    }
     if (name === 'switch') state.working = true;
     message = '';
     render();
@@ -67,9 +71,7 @@
       message = r.ok
         ? name === 'add'
           ? '账号已添加'
-          : name === 'switch'
-            ? '已确认切换账号'
-            : ''
+          : ''
         : r.message;
     } catch {
       message = '连接中断，请核实当前账号后再操作。';
@@ -82,6 +84,7 @@
   }
   function button(text, onClick, disabled = false) {
     const b = el('button', 'cam-row');
+    b.camClick = onClick;
     b.type = 'button';
     b.setAttribute('role', 'menuitem');
     b.disabled = disabled;
@@ -91,7 +94,7 @@
     b.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      onClick();
+      b.camClick(b);
     });
     return b;
   }
@@ -99,6 +102,7 @@
     const root = el('div', 'cam-section');
     root.setAttribute('role', 'group');
     root.setAttribute('aria-label', '本机账号');
+    root.setAttribute('aria-busy', String(!!state.working));
     const list = el('div', 'cam-accounts');
     root.append(list);
     const blocked = state.working || state.loginPending || state.uncertain;
@@ -141,6 +145,7 @@
         b.setAttribute('aria-current', 'true');
       }
       const wrap = el('div', 'cam-account-wrap');
+      wrap.dataset.camKey = account.id;
       wrap.append(b);
       list.append(wrap);
       if (current && account.id === '@native') {
@@ -151,11 +156,11 @@
         let armed = false;
         const forget = button(
           '×',
-          () => {
+          (currentButton) => {
             if (!armed) {
               armed = true;
-              forget.textContent = '✓';
-              forget.title = '再次点击，从本机列表移除此账号';
+              currentButton.textContent = '✓';
+              currentButton.title = '再次点击，从本机列表移除此账号';
               return;
             }
             void action('forget', account.id);
@@ -173,7 +178,7 @@
       () => action('add'),
       state.working || state.loginPending || state.uncertain,
     );
-    add.append(el('span', 'cam-add', '＋'), el('span', '', '添加账号'));
+    add.append(el('span', 'cam-add', '＋'), el('span', '', state.working ? '正在切换…' : '添加账号'));
     root.append(add);
     if (state.loginPending) {
       root.append(el('div', 'cam-status', state.loginOpenFailed ? '浏览器未能打开，请重试打开登录页。' : state.loginReady === false ? '正在准备官方登录页…' : '请在浏览器中完成官方登录，当前账号保持不变。'));
@@ -191,17 +196,49 @@
     if (message) root.append(el('div', 'cam-status', message));
     return root;
   }
+  // Keep rows, focus and pointer targets alive while status/quota text changes.
+  // Handlers are replaced with the latest closure without accumulating listeners.
+  function patch(existing, next) {
+    if (existing.nodeType !== next.nodeType || existing.nodeName !== next.nodeName) {
+      existing.replaceWith(next); return next;
+    }
+    if (next.nodeType !== 1) {
+      if (existing.nodeValue !== next.nodeValue) existing.nodeValue = next.nodeValue;
+      return existing;
+    }
+    for (const attr of [...existing.attributes])
+      if (!next.hasAttribute(attr.name)) existing.removeAttribute(attr.name);
+    for (const attr of next.attributes)
+      if (existing.getAttribute(attr.name) !== attr.value) existing.setAttribute(attr.name, attr.value);
+    if (next.camClick) existing.camClick = next.camClick;
+    let cursor = existing.firstChild;
+    for (const child of [...next.childNodes]) {
+      const key = child.nodeType === 1 ? child.dataset?.camKey : null;
+      let match = key ? [...existing.children].find(n => n.dataset.camKey === key) : cursor;
+      if (!key && match?.nodeType === 1 && match.dataset?.camKey) match = null;
+      if (match) {
+        if (match !== cursor) existing.insertBefore(match, cursor);
+        const result = patch(match, child);
+        cursor = result.nextSibling;
+      } else existing.insertBefore(child, cursor);
+    }
+    while (cursor) { const after = cursor.nextSibling; cursor.remove(); cursor = after; }
+    return existing;
+  }
   let queued = false;
   function schedule() {
     if (queued) return;
     queued = true;
-    requestAnimationFrame(() => {
+    queueMicrotask(() => {
       queued = false;
       render();
     });
   }
   function findMenu() {
-    const candidates = [...document.querySelectorAll('[role="menuitem"],button')].filter(
+    // The avatar popup is small; avoid walking every conversation button on
+    // each unrelated application mutation while it is open.
+    const scope = menuRoot?.isConnected && menuRoot.getClientRects().length ? menuRoot : document;
+    const candidates = [...scope.querySelectorAll('[role="menuitem"],button')].filter(
       (n) =>
         !n.hasAttribute('data-cam') &&
         /^(退出登录|Log out|Sign out)$/i.test(n.textContent?.trim() ?? '') &&
@@ -229,7 +266,6 @@
         message,
       });
       if (menuRoot !== target || signature !== next) {
-        target.querySelector('.cam-section')?.remove();
         if (state.grouped) {
           const native = [...target.querySelectorAll('button,[role="menuitem"],header')].find(n => !n.hasAttribute('data-cam') && /(?:Pro|Plus|Free|Team|Business|Enterprise|Go)\s*$/i.test(n.textContent?.trim() || '') && !n.querySelector('[role="menuitem"]'));
           if (native) native.setAttribute('data-cam-native-header', '');
@@ -238,7 +274,9 @@
         const first = target.querySelector('[role="menuitem"]');
         const fontSource=[...target.querySelectorAll('[role="menuitem"],button')].find(n=>!n.hasAttribute('data-cam')&&!n.hasAttribute('data-cam-native-header'));
         if(fontSource){const computed=getComputedStyle(fontSource);s.style.font=computed.font;s.style.color=computed.color;}
-        if (first) first.before(s);
+        const existing = target.querySelector('.cam-section');
+        if (existing) patch(existing, s);
+        else if (first) first.before(s);
         else target.prepend(s);
         menuRoot = target;
         signature = next;
@@ -280,10 +318,19 @@
       signature = '';
       lastRead = 0;
       render();
+      return;
+    }
+    if (Array.isArray(snapshot?.accounts)) {
+      stateEpoch++;
+      state = snapshot;
+      lastRead = Date.now();
+      signature = '';
+      render();
+      return;
     }
     void read(true);
   });
-  window.addEventListener('focus', () => void read(true));
+  window.addEventListener('focus', () => void read());
   // A stationary open menu receives no DOM/focus events; refresh it explicitly.
   const refreshTimer=setInterval(()=>{if(menuRoot?.isConnected&&menuRoot.getClientRects().length&&state.enabled!==false)void read(true);},15000);
   window.addEventListener('pagehide',()=>clearInterval(refreshTimer),{once:true});
@@ -313,6 +360,6 @@
     },
     true,
   );
-  void read(true);
+  if (!api.getSnapshot?.()) void read(true);
   render();
 })();

@@ -51,13 +51,14 @@ test('selecting a saved identity immediately retains its own cached quota', asyn
   const f=fixture();f.usage.refresh();await f.usage.pending;
   f.usage.select({id:'b',name:'B',email:'b@example.invalid',plan:'plus'});
   const rows=f.usage.rows(f.accounts.map(a=>({id:a.id,name:a.profile.name,email:a.profile.email})));
-  assert.equal(rows[0].id,'b');assert.equal(rows[0].usage.fiveHour.remainingPercent,20);
-  assert.equal(rows[1].id,'a');assert.equal(rows[1].usage.fiveHour.remainingPercent,90);
+  assert.deepEqual(rows.map(row=>row.id),['a','b']);
+  assert.equal(rows[1].current,true);assert.equal(rows[1].usage.fiveHour.remainingPercent,20);
+  assert.equal(rows[0].usage.fiveHour.remainingPercent,90);
   await f.usage.close();
 });
 test('while metadata loads, a known selected saved identity appears only once',()=>{
   const f=fixture();const rows=f.usage.rows([{id:'a',name:'A'},{id:'b',name:'B'}],'b');
-  assert.equal(rows.length,2);assert.equal(rows[0].id,'b');assert.equal(rows.filter(a=>a.current).length,1);
+  assert.equal(rows.length,2);assert.equal(rows[1].id,'b');assert.equal(rows[1].current,true);assert.equal(rows.filter(a=>a.current).length,1);
 });
 test('email-only native fallback reuses its unique saved row without a third account',async()=>{
   const f=fixture();
@@ -70,7 +71,7 @@ test('ambiguous email workspaces remain separate and do not create a synthetic d
   const f=fixture();f.usage.current={id:'@native',name:'A',email:'a@example.invalid'};
   const saved=[{id:'workspace-a',email:'a@example.invalid'},{id:'workspace-b',email:'a@example.invalid'}];
   assert.equal(f.usage.rows(saved).length,2);assert.equal(f.usage.rows(saved).filter(row=>row.current).length,0);
-  assert.equal(f.usage.rows(saved,'workspace-b')[0].id,'workspace-b');
+  assert.equal(f.usage.rows(saved,'workspace-b')[1].current,true);
   f.usage.current.unmatchedPrincipal=true;assert.equal(f.usage.rows(saved).length,3);
   await f.usage.close();
 });

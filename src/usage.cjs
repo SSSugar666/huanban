@@ -36,7 +36,9 @@ class AccountUsage {
     if(!match&&!observed.unmatchedPrincipal&&emailOf(observed)&&saved.some(account=>emailOf(account)===emailOf(observed)))
       return saved.map(account=>({...account,current:false,needsLogin:this.cache.get(account.id)?.status==='reauth',usage:this.cache.get(account.id)||{status:'loading'}}));
     const current = { ...native, current: true, usage: this.cache.get('@native') || { status: 'loading' } };
-    return [current, ...saved.filter(a => a.id !== native.id).map(a => ({ ...a, current: false, needsLogin:this.cache.get(a.id)?.status==='reauth',usage: this.cache.get(a.id) || { status: 'loading' } }))];
+    const rows = saved.map(a => a.id === native.id ? current : ({ ...a, current: false, needsLogin:this.cache.get(a.id)?.status==='reauth',usage: this.cache.get(a.id) || { status: 'loading' } }));
+    // Selection changes the green name, not the row's position under the pointer.
+    return match ? rows : [current, ...rows];
   }
   invalidate() { this.epoch++; this.nextAt = 0; this.current = null; this.cache.clear(); }
   select(account) {

@@ -15,11 +15,11 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Codex Account Menu Runtime Setup")]
 [assembly: AssemblyProduct("Codex Account Menu")]
 [assembly: AssemblyVersion("0.6.0.0")]
-[assembly: AssemblyFileVersion("0.6.0.8")]
-[assembly: AssemblyInformationalVersion("0.6.0-preview.8")]
+[assembly: AssemblyFileVersion("0.6.0.10")]
+[assembly: AssemblyInformationalVersion("0.6.0-preview.10")]
 
 internal sealed class RuntimeSetup : Form {
-  const string Version="0.6.0-preview.8";
+  const string Version="0.6.0-preview.10";
   [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool CreateHardLink(string file,string existing,IntPtr reserved);
   static bool selfTesting,installOnly;
   Label status=new Label();Button finish=new Button();bool busy=true;

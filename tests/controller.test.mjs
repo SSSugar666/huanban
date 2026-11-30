@@ -85,6 +85,22 @@ test('switch clears idle sessions before login and commits only verified identit
   assert.ok(f.calls.indexOf('thread/unsubscribe') < f.calls.indexOf('account/login/start'));
   assert.ok(!f.calls.some((m) => m === 'account/logout' || m === 'turn/start'));
 });
+
+test('startup restore of an already matching native identity does not reload login or subscriptions',async()=>{
+  const f=fixture();
+  assert.equal((await f.controller.switch('a',{restore:true})).confirmed,true);
+  assert.deepEqual(f.calls,['getAuthStatus']);
+  assert.equal(f.state.activeId,'a');assert.equal(f.state.uncertain,false);
+});
+
+test('startup restore still authenticates a different selected identity and stops on an unknown read error',async()=>{
+  const f=fixture();
+  assert.equal((await f.controller.switch('b',{restore:true})).confirmed,true);
+  assert.equal(f.calls.filter(m=>m==='account/login/start').length,1);
+  const unknown=fixture();unknown.controller.rpc=async()=>{throw Error('offline')};
+  await assert.rejects(unknown.controller.switch('a',{restore:true}),/offline/);
+  assert.ok(!unknown.calls.includes('account/login/start'));
+});
 test('running or unrecognized task status blocks login and keeps original account', async () => {
   for (const status of ['active', 'systemError', 'new-status']) {
     const f = fixture();

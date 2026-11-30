@@ -18,6 +18,10 @@ Copy-Item -LiteralPath $node -Destination (Join-Path $runtime 'node.exe')
 $version=(& $node -p 'process.versions.node').Trim()
 Invoke-WebRequest -Uri ('https://raw.githubusercontent.com/nodejs/node/v'+$version+'/LICENSE') -UseBasicParsing -OutFile (Join-Path $runtime 'LICENSE') -TimeoutSec 30
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE'),(Join-Path $repo 'THIRD_PARTY_NOTICES.md') -Destination $stage
+& $compiler /nologo /target:exe /platform:x64 /optimize+ /reference:System.Security.dll /reference:System.Web.Extensions.dll ('/out:'+(Join-Path $bin 'VaultCrypt.exe')) (Join-Path $PSScriptRoot 'VaultCrypt.cs')
+if($LASTEXITCODE){throw 'DPAPI helper build failed'}
+& $compiler /nologo /target:exe /platform:x64 /optimize+ /reference:System.Web.Extensions.dll ('/out:'+(Join-Path $bin 'ListenerIdentity.exe')) (Join-Path $PSScriptRoot 'ListenerIdentity.cs')
+if($LASTEXITCODE){throw 'Listener identity helper build failed'}
 & $compiler /nologo /target:exe /platform:x64 /optimize+ /reference:System.Web.Extensions.dll /reference:System.Management.dll ('/out:'+(Join-Path $bin 'RuntimeShim.exe')) (Join-Path $PSScriptRoot 'RuntimeShim.cs')
 if($LASTEXITCODE){throw 'Shim build failed'}
 $ownerReport=Join-Path $build 'shim-owner-self-test.json'
