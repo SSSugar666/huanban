@@ -18,8 +18,12 @@ Copy-Item -LiteralPath $node -Destination (Join-Path $runtime 'node.exe')
 $version=(& $node -p 'process.versions.node').Trim()
 Invoke-WebRequest -Uri ('https://raw.githubusercontent.com/nodejs/node/v'+$version+'/LICENSE') -UseBasicParsing -OutFile (Join-Path $runtime 'LICENSE') -TimeoutSec 30
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE'),(Join-Path $repo 'THIRD_PARTY_NOTICES.md') -Destination $stage
-& $compiler /nologo /target:exe /platform:x64 /optimize+ /reference:System.Web.Extensions.dll ('/out:'+(Join-Path $bin 'RuntimeShim.exe')) (Join-Path $PSScriptRoot 'RuntimeShim.cs')
+& $compiler /nologo /target:exe /platform:x64 /optimize+ /reference:System.Web.Extensions.dll /reference:System.Management.dll ('/out:'+(Join-Path $bin 'RuntimeShim.exe')) (Join-Path $PSScriptRoot 'RuntimeShim.cs')
 if($LASTEXITCODE){throw 'Shim build failed'}
+$ownerReport=Join-Path $build 'shim-owner-self-test.json'
+$p=Start-Process -FilePath (Join-Path $bin 'RuntimeShim.exe') -ArgumentList @('--owner-self-test',('"'+$ownerReport+'"')) -WindowStyle Hidden -PassThru -Wait
+if($p.ExitCode){throw 'Desktop menu ownership self-test failed'}
+Get-Content -LiteralPath $ownerReport
 & $compiler /nologo /target:exe /platform:x64 /optimize+ /reference:System.Web.Extensions.dll ('/out:'+(Join-Path $bin 'RuntimeAlias.exe')) (Join-Path $PSScriptRoot 'RuntimeAlias.cs')
 if($LASTEXITCODE){throw 'Official alias helper build failed'}
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Management.dll /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll ('/out:'+(Join-Path $bin 'RestartOriginal.exe')) (Join-Path $PSScriptRoot 'RestartOriginal.cs')

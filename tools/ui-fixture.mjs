@@ -37,6 +37,9 @@ const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Acc
     const selected=menu.querySelector('[aria-current=true] .cam-name-text'),other=menu.querySelector('[data-account-id]:not([aria-current=true]) .cam-name-text');
     check(selected&&other&&getComputedStyle(selected).color!==getComputedStyle(other).color,'selected-name-green-only');
     check(getComputedStyle(menu.querySelector('[aria-current=true] .cam-email')).color===getComputedStyle(menu.querySelector('[data-account-id]:not([aria-current=true]) .cam-email')).color,'email-color-unchanged');
+    check(Number(getComputedStyle(menu.querySelector('.cam-email')).opacity)>=.8,'email-readable-opacity');
+    check(Number(getComputedStyle(menu.querySelector('.cam-quota-label')).opacity)>=.8,'quota-label-readable-opacity');
+    check(Number(getComputedStyle(menu.querySelector('[aria-current=true]')).opacity)===1,'disabled-account-remains-readable');
     // The inactive row has a remove action; it must not shift its quota columns.
     data.accounts[0].name='long-account-name-without-spaces';data.accounts[0].plan='pro';
     data.accounts[1].name='demo-account-02';data.accounts[1].plan='plus';

@@ -157,7 +157,7 @@ class RuntimeService extends EventEmitter {
         enabled: false,
         accounts: [],
         working: false,
-        connected: this.relay.ready,
+        connected: this.relay.ready&&!this.relay.closed,
         loginPending: false,
       };
     const snapshot = await this.controller.list();
@@ -167,7 +167,7 @@ class RuntimeService extends EventEmitter {
       ...snapshot,
       accounts: this.usage.rows(snapshot.accounts, snapshot.activeId),
       grouped: true,
-      connected: this.relay.ready,
+      connected: this.relay.ready&&!this.relay.closed,
       working: this.changing,
       loginPending: !!this.login,
       loginReady: !!this.login?.url,

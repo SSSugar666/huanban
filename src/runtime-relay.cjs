@@ -110,15 +110,19 @@ class RuntimeRelay extends EventEmitter {
     });
     input.on('error', () => this.emit('fault', 'INPUT_UNAVAILABLE'));
     child.stdout.on('error', () => this.emit('fault', 'OUTPUT_UNAVAILABLE'));
-    child.on('close', () => {
+    const end=() => {
+      if(this.closed)return;
       this.closed = true;
+      this.ready = false;
       for (const request of this.pending.values()) {
         clearTimeout(request.timer);
         request.reject(Error('RPC_CLOSED'));
       }
       this.pending.clear();
       this.emit('closed');
-    });
+    };
+    child.once('exit',end);
+    child.once('close',end);
   }
   write(bytes) {
     return new Promise((resolve, reject) =>

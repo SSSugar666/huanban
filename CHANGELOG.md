@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0-preview.8
+
+- Restrict avatar-menu ownership to an app-server launched directly by the official desktop process. Tool helpers that inherit the CLI override remain transparent and cannot replace the desktop bridge.
+- Invalidate readiness and pending requests on engine exit, even when console descendants retain stdio handles; prevent a late UI attach after shutdown.
+- Refresh an open stationary menu every 15 seconds, cache successful quota reads for one minute, and retry failed reads after 15 seconds.
+- Distinguish loading, unavailable and an account that does not provide a five-hour window in quota hover text, with a last-update timestamp. No quota is inferred or invented.
+- Darken account names, email and quota labels, increase quota-number weight, and retain readable text when an action is disabled. Clear recovered-connection text only after the current account is confirmed.
+- Bound anonymous-probe normal shutdown to its exact GUI identity and private profile, preserving all other original windows.
+
 ## 0.6.0-preview.7
 
 - Keep the installer completion window visible until Finish is clicked instead of closing it after 1.5 seconds.

@@ -73,9 +73,17 @@ internal static class RestartOriginal {
     Check(String.Equals(Path.GetDirectoryName(stage),privateRoot,StringComparison.OrdinalIgnoreCase)&&Path.GetFileName(stage).StartsWith(runtime?"session-":"pending-",StringComparison.Ordinal)&&Path.GetFileName(planFile)==(runtime?"runtime-plan.json":"plan.json"),"Invalid plan");
     Check((string)plan["sid"]==WindowsIdentity.GetCurrent().User.Value,"Wrong Windows user");
     var found=new Dictionary<uint,Process>();var parents=new Dictionary<uint,uint>();
-    using(var search=new ManagementObjectSearcher("SELECT ProcessId,ParentProcessId,ExecutablePath,CommandLine FROM Win32_Process WHERE Name='ChatGPT.exe'"))
+    using(var search=new ManagementObjectSearcher("SELECT ProcessId,ParentProcessId,ExecutablePath,CommandLine,CreationDate FROM Win32_Process WHERE Name='ChatGPT.exe'"))
     using(var items=search.Get())foreach(ManagementObject item in items)using(item){
       if(!String.Equals(item["ExecutablePath"] as string,Path.Combine(root,"ChatGPT.exe"),StringComparison.OrdinalIgnoreCase))continue;
+      if(runtime&&plan.ContainsKey("probe")&&Convert.ToBoolean(plan["probe"])){
+        // An anonymous test's cleanup is never a shutdown scope for another
+        // original window, even though both have the same signed executable.
+        if(Convert.ToInt32(item["ProcessId"])!=Convert.ToInt32(plan["guiPid"]))continue;
+        string command=item["CommandLine"] as string??"";
+        Check(command.Contains("--user-data-dir")&&command.Contains(Path.Combine(stage,"ui")),"Probe profile changed");
+        Check(ManagementDateTimeConverter.ToDateTime((string)item["CreationDate"]).ToUniversalTime().ToString("o")==((string)plan["guiCreated"]),"Probe identity changed");
+      }
       if(runtime&&!(plan.ContainsKey("probe")&&Convert.ToBoolean(plan["probe"]))&&(item["CommandLine"] as string??"").Contains("--user-data-dir"))continue;
       uint id=(uint)item["ProcessId"];var p=Process.GetProcessById((int)id);
       Check(p.SessionId==Process.GetCurrentProcess().SessionId,"Application belongs to another Windows session");

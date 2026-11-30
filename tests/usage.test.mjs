@@ -10,6 +10,11 @@ test('quota windows are attributed by duration and displayed as remaining, never
   assert.equal(usageSnapshot({rateLimits:{primary:{usedPercent:0}}}).fiveHour,null);
   assert.equal(usageSnapshot({rateLimits:{primary:{windowDurationMins:300,usedPercent:-1}}}).fiveHour,null);
 });
+
+test('a weekly-only account does not invent a five-hour quota',()=>{
+  const result=usageSnapshot({rateLimits:{primary:{windowDurationMins:10080,usedPercent:32,resetsAt:2000000000},secondary:null}});
+  assert.equal(result.status,'ready');assert.equal(result.fiveHour,null);assert.equal(result.weekly.remainingPercent,68);
+});
 function fixture() {
   const mainCalls=[],helperCalls=[];let closed=0;
   const profiles={a:{userId:'user-a',accountId:'workspace-a',name:'A',email:'a@example.invalid',plan:'plus'},b:{userId:'user-b',accountId:'workspace-b',name:'B',email:'b@example.invalid',plan:'plus'}};
@@ -27,6 +32,16 @@ test('each account gets its own quota and inactive reads never switch the origin
   assert.ok(!f.mainCalls.includes('account/login/start'));assert.equal(f.helperCalls.filter(x=>x==='account/login/start').length,1);assert.equal(f.closed,1);
   const count=f.helperCalls.length;f.usage.refresh();assert.equal(f.helperCalls.length,count);
   assert.ok(!JSON.stringify(rows).includes('access_token'));await f.usage.close();
+});
+
+test('a failed quota read can retry after fifteen seconds instead of waiting a full cache interval',async()=>{
+  const f=fixture(),original=f.usage.relay.request;
+  f.usage.relay.request=async(method,...args)=>{if(method==='account/rateLimits/read')throw Error('temporary network failure');return original(method,...args)};
+  f.usage.refresh();await f.usage.pending;
+  assert.equal(f.usage.cache.get('@native').status,'unavailable');
+  assert.ok(f.usage.nextAt-Date.now()<=15000);
+  f.usage.relay.request=original;f.usage.nextAt=0;f.usage.refresh();await f.usage.pending;
+  assert.equal(f.usage.cache.get('@native').status,'ready');assert.equal(f.usage.cache.get('@native').fiveHour.remainingPercent,90);await f.usage.close();
 });
 test('invalidation clears the previous account display instead of retaining its quota', async () => {
   const f=fixture();f.usage.refresh();await f.usage.pending;f.usage.invalidate();

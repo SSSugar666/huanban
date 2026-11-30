@@ -7,13 +7,13 @@ if (!planPath || !path.isAbsolute(planPath)) throw Error('RUNTIME_PLAN_REQUIRED'
 const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
 if (plan.format !== 1 || !path.isAbsolute(plan.engine)) throw Error('INVALID_RUNTIME_PLAN');
 const args = process.argv.slice(2);
-const server = args.includes('app-server') && !args.includes('--print-startup-config');
+const server = args.includes('app-server') && !args.includes('--print-startup-config') && process.env.CAM_RUNTIME_UI_OWNER==='1';
 const env = { ...process.env };
-for (const key of ['CODEX_CLI_PATH', 'CAM_RUNTIME_PLAN', 'NODE_OPTIONS', 'NODE_PATH'])
+for (const key of ['CODEX_CLI_PATH', 'CAM_RUNTIME_PLAN', 'CAM_RUNTIME_UI_OWNER', 'NODE_OPTIONS', 'NODE_PATH'])
   delete env[key];
 env.CODEX_APP_RUNTIME_CLI_PATH = plan.engine;
 const engineArgs =
-  plan.runtimeEnabled && args.includes('app-server')
+  plan.runtimeEnabled && server
     ? ['-c', 'thread_unload_delay_secs=0', ...args]
     : args;
 const child = spawn(plan.engine, engineArgs, {
@@ -66,9 +66,15 @@ if (server && plan.runtimeEnabled) {
 child.stderr.pipe(process.stderr);
 child.stdin.on('error', () => {});
 child.on('error', () => process.exit(1));
-child.on('close', async (code) => {
+let ending=false;
+const finish=async (code) => {
+  if(ending)return;ending=true;
   ui?.close();
   await service?.close();
   process.stdin.destroy();
   process.exitCode = code ?? 1;
-});
+};
+// Descendants can retain stdio handles after the engine exits. Its 'exit'
+// event must invalidate the bridge without waiting for all handles to close.
+child.once('exit',finish);
+child.once('close',finish);

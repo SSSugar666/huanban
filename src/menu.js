@@ -19,11 +19,11 @@
   .cam-section{width:100%;min-width:0;padding:3px 0;margin:0 0 4px;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent)}
   .cam-row{width:100%;display:flex;align-items:center;gap:8px;background:transparent;color:inherit;border:0;border-radius:var(--radius-sm,6px);padding:7px 10px;text-align:left;cursor:pointer;font:inherit;line-height:1.35}
   .cam-row:not(:disabled):hover,.cam-row:focus-visible{background:color-mix(in srgb,currentColor 5%,transparent);outline:none}
-  .cam-row:disabled{opacity:.45;cursor:default}.cam-avatar{display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;border-radius:50%;background:var(--cam-avatar-background,#da66a4);color:white;font-size:9px;font-weight:500}
+  .cam-row:disabled{opacity:1;cursor:default}.cam-avatar{display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;border-radius:50%;background:var(--cam-avatar-background,#da66a4);color:white;font-size:9px;font-weight:500}
   .cam-row[aria-current=true]{opacity:1}.cam-accounts{max-height:240px;overflow-y:auto;overflow-x:hidden}.cam-account-wrap{position:relative;padding-right:14px}.cam-forget{position:absolute;right:0;top:50%;transform:translateY(-50%);width:14px;height:24px;border:0;background:none;color:inherit;opacity:0;cursor:pointer;padding:0;font:inherit}.cam-account-wrap:hover .cam-forget,.cam-forget:focus-visible{opacity:.6}.cam-account-wrap .cam-row{min-width:0;padding:8px 4px 8px 10px}
-  .cam-lines{min-width:0;flex:1}.cam-name{display:flex;align-items:baseline;gap:4px;min-width:0;white-space:nowrap}.cam-name-text,.cam-email{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cam-name-text{min-width:0}.cam-email{font-size:.82em;opacity:.56;margin-top:2px}.cam-row[aria-current=true] .cam-name-text{color:var(--color-text-success,#16834a)}.cam-add{font-size:18px;width:22px;text-align:center;font-weight:300}
-  .cam-status{font-size:11px;line-height:1.5;padding:5px 12px;max-width:300px;white-space:normal;opacity:.75}.cam-uncertain{color:#b66a18}
-  [data-cam-native-header]{display:none!important}.cam-quota-grid{display:flex;align-items:center;gap:6px;flex:0 0 58px;width:58px}.cam-quota{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1}.cam-quota svg{width:26px;height:26px;display:block}.cam-quota-track{stroke:currentColor;opacity:.1}.cam-quota-value{stroke:currentColor;opacity:.58;stroke-linecap:round}.cam-quota text{fill:currentColor;font:9px system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}.cam-quota-label{font-size:8px;opacity:.52}.cam-plan{flex:none;font-size:.75em;opacity:.55}.cam-save-current{font-size:.8em;padding-left:40px;opacity:.65}
+  .cam-lines{min-width:0;flex:1}.cam-name{display:flex;align-items:baseline;gap:4px;min-width:0;white-space:nowrap}.cam-name-text,.cam-email{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cam-name-text{min-width:0;font-weight:500}.cam-email{font-size:.9em;opacity:.82;margin-top:2px}.cam-row[aria-current=true] .cam-name-text{color:var(--color-text-success,#16834a)}.cam-add{font-size:18px;width:22px;text-align:center;font-weight:300}
+  .cam-status{font-size:11px;line-height:1.5;padding:5px 12px;max-width:300px;white-space:normal;opacity:.9}.cam-uncertain{color:#b66a18}
+  [data-cam-native-header]{display:none!important}.cam-quota-grid{display:flex;align-items:center;gap:6px;flex:0 0 58px;width:58px}.cam-quota{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1}.cam-quota svg{width:26px;height:26px;display:block}.cam-quota-track{stroke:currentColor;opacity:.15}.cam-quota-value{stroke:currentColor;opacity:.75;stroke-linecap:round}.cam-quota text{fill:currentColor;font:500 10px system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}.cam-quota-label{font-size:9px;opacity:.85}.cam-plan{flex:none;font-size:.75em;opacity:.8}.cam-save-current{font-size:.8em;padding-left:40px;opacity:.85}
   `;
   document.head.append(style);
   const el = (tag, cls, text) => {
@@ -42,6 +42,7 @@
       const r = await api.request('list');
       if (r.ok && epoch === stateEpoch) {
         state = r.data;
+        if(['本机连接已恢复，请核实当前账号后再操作。','本机连接暂时不可用，请稍后再试。','账号菜单暂时无法连接。'].includes(message)&&state.connected&&!state.uncertain)message='';
         lastRead = Date.now();
       } else if (!r.ok && epoch === stateEpoch) message = r.message;
     } catch {
@@ -123,7 +124,9 @@
         const cell = el('div', 'cam-quota');
         const remaining=value?Math.max(0,Math.min(100,value.remainingPercent)):null;
         const reset=value?.resetsAt?`，重置 ${new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(value.resetsAt*1000))}`:'';
-        cell.title=`${label}：${remaining===null?'额度暂不可用':`剩余 ${remaining}%`}${reset}`;
+        const unavailable=account.usage?.status==='loading'?'正在读取额度':account.usage?.status==='ready'?`当前账号未提供${label}额度`:'额度暂不可用，稍后自动重试';
+        const updated=account.usage?.fetchedAt?`，更新于 ${new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(account.usage.fetchedAt))}`:'';
+        cell.title=`${label}：${remaining===null?unavailable:`剩余 ${remaining}%`}${reset}${updated}`;
         cell.setAttribute('aria-label',cell.title);
         const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 28 28');svg.setAttribute('aria-hidden','true');
         for(const [cls,offset] of [['cam-quota-track',0],['cam-quota-value',remaining===null?100:100-remaining]]){
@@ -281,6 +284,9 @@
     void read(true);
   });
   window.addEventListener('focus', () => void read(true));
+  // A stationary open menu receives no DOM/focus events; refresh it explicitly.
+  const refreshTimer=setInterval(()=>{if(menuRoot?.isConnected&&menuRoot.getClientRects().length&&state.enabled!==false)void read(true);},15000);
+  window.addEventListener('pagehide',()=>clearInterval(refreshTimer),{once:true});
   document.addEventListener(
     'keydown',
     (e) => {

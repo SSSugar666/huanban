@@ -49,8 +49,12 @@ class AccountUsage {
   refresh() {
     if (this.closed || this.pending || Date.now() < this.nextAt) return;
     const epoch = this.epoch;
-    this.nextAt = Date.now() + 120000;
-    this.pending = this.load(epoch).catch(() => {}).finally(() => { this.pending = null; if (!this.closed) this.onChange(); });
+    this.nextAt = Date.now() + 60000;
+    this.pending = this.load(epoch).catch(() => {}).finally(() => {
+      this.pending = null;
+      if(epoch===this.epoch&&[...this.cache.values()].some(value=>['unavailable','loading'].includes(value.status)))this.nextAt=Date.now()+15000;
+      if (!this.closed) this.onChange();
+    });
   }
   async load(epoch) {
     const live = () => !this.closed && epoch === this.epoch;

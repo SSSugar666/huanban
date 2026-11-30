@@ -126,3 +126,20 @@ test('a plan-only notification does not release auth ownership or claim a princi
     f.close();
   }
 });
+
+test('engine exit invalidates readiness and pending requests even if stdio remains open',async()=>{
+  const f=fixture();
+  try{
+    f.input.write('{"id":1,"method":"initialize","params":{}}\n');await tick();
+    let closed=0;f.relay.on('closed',()=>closed++);
+    // Leave stdio open, reproducing an exited engine whose console descendant
+    // kept its inherited handles. No actual child process needs terminating.
+    f.child.stdin.removeAllListeners('data');
+    const pending=f.relay.request('account/rateLimits/read',{},30000);
+    f.child.emit('exit',1);
+    await assert.rejects(pending,/RPC_CLOSED/);
+    assert.equal(f.relay.ready,false);assert.equal(f.relay.closed,true);
+    await assert.rejects(f.relay.request('account/read',{}),/NO_CONNECTION/);
+    f.child.emit('close',1);assert.equal(closed,1);
+  }finally{f.close();}
+});

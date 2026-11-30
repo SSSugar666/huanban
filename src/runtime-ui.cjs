@@ -283,7 +283,7 @@ async function startUi(planPath, service, log, onAttached = () => {}) {
     closed = false,
     verified = false;
   const scan = async () => {
-    if (closed || busy) return;
+    if (closed || service.relay?.closed || busy) return;
     busy = true;
     try {
       const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
@@ -297,11 +297,13 @@ async function startUi(planPath, service, log, onAttached = () => {}) {
       });
       const targets = await response.json();
       for (const target of targets) {
+        if(closed||service.relay?.closed)return;
         if (target.type !== 'page' || !target.url.startsWith('app://-/') || clients.has(target.id))
           continue;
         if (new URL(target.webSocketDebuggerUrl).port !== String(plan.debugPort)) continue;
         await verifyListener(plan.debugPort, plan.guiPid, plan.appExe, plan.guiCreated);
         const connection = await attachMenu(target, service, log);
+        if(closed||service.relay?.closed){connection.close();return;}
         clients.set(target.id, connection);
         connection.once('closed', () => clients.delete(target.id));
         onAttached();
