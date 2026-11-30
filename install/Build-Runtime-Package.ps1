@@ -22,6 +22,8 @@ Copy-Item -LiteralPath (Join-Path $repo 'LICENSE'),(Join-Path $repo 'THIRD_PARTY
 if($LASTEXITCODE){throw 'DPAPI helper build failed'}
 & $compiler /nologo /target:exe /platform:x64 /optimize+ /reference:System.Web.Extensions.dll ('/out:'+(Join-Path $bin 'ListenerIdentity.exe')) (Join-Path $PSScriptRoot 'ListenerIdentity.cs')
 if($LASTEXITCODE){throw 'Listener identity helper build failed'}
+& $compiler /nologo /target:exe /platform:x64 /optimize+ /reference:System.Web.Extensions.dll /reference:System.Management.dll ('/out:'+(Join-Path $bin 'RuntimeHost.exe')) (Join-Path $PSScriptRoot 'RuntimeHost.cs')
+if($LASTEXITCODE){throw 'Runtime preparation helper build failed'}
 & $compiler /nologo /target:exe /platform:x64 /optimize+ /reference:System.Web.Extensions.dll /reference:System.Management.dll ('/out:'+(Join-Path $bin 'RuntimeShim.exe')) (Join-Path $PSScriptRoot 'RuntimeShim.cs')
 if($LASTEXITCODE){throw 'Shim build failed'}
 $ownerReport=Join-Path $build 'shim-owner-self-test.json'

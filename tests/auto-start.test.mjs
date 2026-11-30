@@ -19,6 +19,14 @@ test('automatic arguments are rejected before invoking Windows helpers',async()=
   for(const invalid of [{pid:'1234',ticks:target.ticks},{pid:-1,ticks:target.ticks},{pid:1,ticks:'$(anything)'},{pid:1,ticks:'123'}])await assert.rejects(inspect(async()=>{calls++;},invalid),/INVALID_AUTO_TARGET/);
   assert.equal(calls,0);
 });
+
+test('packaged startup uses its finite process helper without paying for a PowerShell query',async()=>{
+  let shellCalls=0,processCalls=0;
+  assert.equal(await inspect(async()=>{shellCalls++;},target,async pid=>{processCalls++;assert.equal(pid,target.pid);return original}),original);
+  assert.equal(shellCalls,0);assert.equal(processCalls,1);
+  await assert.rejects(inspect(async()=>{}, {pid:-1,ticks:target.ticks},async()=>{processCalls++;}),/INVALID_AUTO_TARGET/);
+  assert.equal(processCalls,1);
+});
 test('a live managed older version is preserved, while stale and redirected markers are not trusted',()=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'cam-auto-start-')),sessions=path.join(root,'RuntimeSessions'),stage=path.join(sessions,'session-test'),activeFile=path.join(sessions,'active.json'),planFile=path.join(stage,'runtime-plan.json');
   fs.mkdirSync(stage,{recursive:true});

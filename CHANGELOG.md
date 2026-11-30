@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0-preview.12
+
+- Reuse an already correct private-directory ACL instead of repeatedly propagating permissions over populated runtime profiles. A measured local preparation step that exceeded ten seconds now completes in about 0.3 seconds.
+- Use bounded native process/ACL preparation actions in packaged builds, with UTF-8 paths, exact original-package paths and reparse checks. Keep the 30-second automatic-start limit.
+- Wait for captured native background components by PID and creation time, plus a short quiet period, before a coordinated relaunch. Do not terminate remaining components or touch unrelated applications.
+- Retain private original-GUI stderr and per-stage startup timing so early JavaScript failures can be diagnosed. No native protocol stdout is copied to diagnostics.
+- Compare managed-window birth timestamps at WMI's microsecond precision when restoring existing sessions.
+- These changes coordinate this companion's launches; they do not patch the original application's JavaScript or guarantee that its own quick-relaunch issue is fixed.
+
 ## 0.6.0-preview.11
 
 - Return a distinct launcher-busy exit code and retain a bounded retry opportunity for a freshly opened original. Do not permanently consume its attachment attempt when another launch owns the mutex.

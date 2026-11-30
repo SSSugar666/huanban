@@ -16,8 +16,29 @@ const data = path.join(process.env.LOCALAPPDATA, 'CodexAccountMenu');
 const sessions = path.join(data, 'RuntimeSessions');
 const activeFile = path.join(sessions, 'active.json');
 const settingsFile=path.join(data,'integration.json');
-const runtimeVersion = '0.6.0-preview.11';
+const runtimeVersion = '0.6.0-preview.12';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function nativeHost(action,input,fallback){
+  const exe=path.join(base,'bin','RuntimeHost.exe');
+  if(!fs.existsSync(exe))return fallback();
+  if(!['inspect-process','inventory','grant-private','family','wait-family'].includes(action))return Promise.reject(Error('INVALID_HOST_ACTION'));
+  return new Promise((resolve,reject)=>{
+    const child=spawn(exe,[action],{windowsHide:true,stdio:['pipe','pipe','ignore']});
+    let output='',bytes=0;
+    const timer=setTimeout(()=>{child.kill();reject(Error('RUNTIME_HOST_TIMEOUT'));},action==='wait-family'?14000:8000);
+    child.stdout.on('data',chunk=>{bytes+=chunk.length;if(bytes>1024*1024){child.kill();return;}output+=chunk;});
+    child.stdin.on('error',()=>{});
+    child.once('error',()=>{clearTimeout(timer);reject(Error('RUNTIME_HOST_UNAVAILABLE'));});
+    child.once('close',code=>{clearTimeout(timer);if(code!==0||bytes>1024*1024)return reject(Error('RUNTIME_HOST_REJECTED'));try{resolve(JSON.parse(output));}catch{reject(Error('RUNTIME_HOST_UNREADABLE'));}});
+    child.stdin.end(JSON.stringify(input));
+  });
+}
+function inspectProcess(pid,appExe){
+  return nativeHost('inspect-process',{pid,appExe},()=>powershell(
+    `$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;$w=Get-CimInstance Win32_Process -Filter ('ProcessId='+[int]$p.pid);if($w){$v=Get-Process -Id ([int]$p.pid);@{path=$w.ExecutablePath;commandLine=$w.CommandLine;ticks=$v.StartTime.ToUniversalTime().Ticks.ToString();started=([DateTimeOffset]$v.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds();created=$w.CreationDate.ToUniversalTime().ToString('o');session=$v.SessionId;currentSession=(Get-Process -Id $PID).SessionId}|ConvertTo-Json -Compress}`,{pid}));
+}
+function grantPrivate(file,sid){return nativeHost('grant-private',{path:file},()=>powershell(
+  `$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;& icacls.exe $p.path /inheritance:r /grant:r ('*'+$p.sid+':(OI)(CI)F') '*S-1-5-18:(OI)(CI)F'|Out-Null;if($LASTEXITCODE){exit 1}`,{path:file,sid}));}
 function powershell(source, input = {}) {
   return new Promise((resolve, reject) => {
     const modulePath = path.join(
@@ -116,10 +137,7 @@ async function existing(info,{allowOlder=false,autoTarget=null}={}) {
     noLinks(active.plan);
     const plan = JSON.parse(fs.readFileSync(active.plan, 'utf8'));
     if (!allowOlder&&plan.runtimeVersion !== runtimeVersion) return false;
-    const processInfo = await powershell(
-      `$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;$v=Get-CimInstance Win32_Process -Filter ('ProcessId='+[int]$p.pid);if($v){@{path=$v.ExecutablePath;created=$v.CreationDate.ToUniversalTime().ToString('o')}|ConvertTo-Json -Compress}`,
-      { pid: plan.guiPid },
-    );
+    const processInfo = await inspectProcess(plan.guiPid,info.appExe);
     if (
       !processInfo ||
       processInfo.path !== info.appExe ||
@@ -162,7 +180,10 @@ async function existing(info,{allowOlder=false,autoTarget=null}={}) {
   }
 }
 async function launch({ probe = false, auto = null } = {}) {
+  const started=Date.now(),timings=[];let timingFile;
+  const mark=phase=>{timings.push({phase,elapsedMs:Date.now()-started});if(timingFile)try{atomic(timingFile,JSON.stringify({version:runtimeVersion,probe,automatic:!!auto,timings}));}catch{}};
   const info = await packageInfo();
+  mark('package_verified');
   const home = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
   if (!probe && !(await new LocalGate(settingsFile).refresh())) {
     if(!auto)await normalOpen(info);
@@ -170,30 +191,32 @@ async function launch({ probe = false, auto = null } = {}) {
   }
   if(auto){
     if(await existing(info,{allowOlder:true,autoTarget:auto}))return{ok:true,mode:'auto-existing-managed-original-opened'};
-    const snapshot=await autoStart.inspect(powershell,auto);
+    mark('previous_session_checked');
+    const snapshot=await autoStart.inspect(powershell,auto,pid=>inspectProcess(pid,info.appExe));
+    mark('candidate_checked');
     if(!autoStart.eligible(snapshot,info,auto))return{ok:true,mode:'auto-original-preserved'};
     if(autoStart.managed(activeFile,sessions,snapshot,auto))return{ok:true,mode:'auto-managed-original-preserved'};
     // A second unmanaged original is never redirected to a different hidden
     // session. Leave it untouched rather than juggling two live GUI instances.
     const others=await originalRoots(info);
     if(others.some(root=>root.pid!==auto.pid))return{ok:true,mode:'auto-multiple-originals-preserved'};
+    mark('other_originals_checked');
   }
   const engine=fs.statSync(info.engine);
   const compatibilityKey=JSON.stringify({runtimeVersion,package:info.package,size:engine.size,modified:engine.mtimeMs});
   const compatibilityFile=path.join(data,'compatibility.json');
   let cached=null;try{cached=JSON.parse(fs.readFileSync(compatibilityFile,'utf8'));}catch{}
   if(cached?.verified!==true||cached?.key!==compatibilityKey){await checkCompatibility(info.engine,path.join(data,'Compatibility'));atomic(compatibilityFile,JSON.stringify({key:compatibilityKey,verified:true}));}
+  mark('compatibility_checked');
   fs.mkdirSync(sessions, { recursive: true });
   noLinks(sessions);
-  await powershell(
-    `$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;& icacls.exe $p.path /inheritance:r /grant:r ('*'+$p.sid+':(OI)(CI)F') '*S-1-5-18:(OI)(CI)F'|Out-Null;if($LASTEXITCODE){exit 1}`,
-    { path: sessions, sid: info.sid },
-  );
+  await grantPrivate(sessions,info.sid);
   if (!probe && !auto && (await existing(info,{allowOlder:true})))
     return { ok: true, mode: 'existing-managed-original-opened' };
   const stage = path.join(sessions, 'session-' + crypto.randomUUID());
   fs.mkdirSync(stage);
   const planFile = path.join(stage, 'runtime-plan.json');
+  timingFile=path.join(stage,'startup-timing.json');mark('session_created');
   const plan = {
     format: 1,
     runtimeVersion,
@@ -213,16 +236,20 @@ async function launch({ probe = false, auto = null } = {}) {
   if(probe)atomic(plan.settingsFile,JSON.stringify({format:1,enabled:true}));
   fs.mkdirSync(plan.dataDir, { recursive: true });
   noLinks(plan.dataDir);
-  await powershell(
-    `$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;& icacls.exe $p.path /inheritance:r /grant:r ('*'+$p.sid+':(OI)(CI)F') '*S-1-5-18:(OI)(CI)F'|Out-Null;if($LASTEXITCODE){exit 1}`,
-    { path: plan.dataDir, sid: info.sid },
-  );
+  await grantPrivate(plan.dataDir,info.sid);
+  mark('private_data_ready');
   fs.copyFileSync(path.join(base, 'bin', 'RuntimeShim.exe'), path.join(stage, 'RuntimeShim.exe'));
   atomic(planFile, JSON.stringify(plan));
   if (!probe) {
     // Recheck after compatibility and staging: never restart a different or
     // long-running process just because it reused the originally observed PID.
-    if(auto&&!autoStart.eligible(await autoStart.inspect(powershell,auto),info,auto))return{ok:true,mode:'auto-original-preserved'};
+    if(auto){
+      const snapshot=await autoStart.inspect(powershell,auto,pid=>inspectProcess(pid,info.appExe));
+      if(!autoStart.eligible(snapshot,info,auto)){mark('target_preserved');return{ok:true,mode:'auto-original-preserved',observedAgeMs:snapshot?Date.now()-snapshot.started:null};}
+    }
+    mark('target_rechecked');
+    const closingFamily=await nativeHost('family',{appExe:info.appExe},async()=>null);
+    mark('shutdown_family_captured');
     const code = await new Promise((resolve, reject) => {
       const helper = spawn(
         path.join(base, 'bin', 'RestartOriginal.exe'),
@@ -233,6 +260,7 @@ async function launch({ probe = false, auto = null } = {}) {
       helper.once('exit', resolve);
     });
     if (code !== 0) throw Error('NORMAL_RESTART_DECLINED');
+    mark('normal_shutdown_completed');
     // Waiting only for the root PID left room for a child still holding the
     // desktop profile. Do not start a competing GUI while that tree exits.
     const deadline=Date.now()+10000;
@@ -240,6 +268,11 @@ async function launch({ probe = false, auto = null } = {}) {
       if(Date.now()>=deadline)throw Error('ORIGINAL_EXIT_UNCONFIRMED');
       await sleep(250);
     }
+    if(closingFamily){
+      const stopped=await nativeHost('wait-family',{processes:closingFamily,timeoutMs:12000},async()=>({quiet:true}));
+      if(!stopped.quiet)throw Error('ORIGINAL_HOST_EXIT_UNCONFIRMED');
+    }
+    mark('original_hosts_exited');
   }
   let launched;
   try {
@@ -266,13 +299,12 @@ async function launch({ probe = false, auto = null } = {}) {
     if (!probe) await normalOpen(info).catch(() => {});
     throw error;
   }
-  const identity = await powershell(
-    `$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;@{created=(Get-CimInstance Win32_Process -Filter ('ProcessId='+[int]$p.pid)).CreationDate.ToUniversalTime().ToString('o')}|ConvertTo-Json -Compress`,
-    { pid: launched.pid },
-  );
+  const identity = await inspectProcess(launched.pid,info.appExe);
+  if(!identity)throw Error('LAUNCHED_GUI_NOT_FOUND');
   launched.created = identity.created;
   plan.guiPid = launched.pid;
   plan.guiCreated = launched.created;
+  mark('original_launched');
   delete plan.autoTarget;
   atomic(planFile, JSON.stringify(plan));
   if (!probe) atomic(activeFile, JSON.stringify({ plan: planFile, guiCreated: launched.created }));
@@ -292,6 +324,7 @@ async function launch({ probe = false, auto = null } = {}) {
         const windowCode=await new Promise((resolve,reject)=>{const helper=spawn(path.join(base,'bin','RuntimeWindow.exe'),['--inspect',planFile],{windowsHide:true,stdio:'ignore'});helper.once('error',reject);helper.once('exit',resolve);});
         if(windowCode!==0){await sleep(500);continue;}
         await confirmVisiblePage(plan);
+        mark('renderer_visible');
         atomic(
           path.join(stage, 'runtime-ready.json'),
           JSON.stringify({ guiPid: plan.guiPid, guiCreated: plan.guiCreated }),
@@ -307,8 +340,8 @@ async function launch({ probe = false, auto = null } = {}) {
   }
   throw Error('RUNTIME_ATTACHMENT_UNCONFIRMED');
 }
-async function originalRoots(info){return (await powershell(`$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;$all=@(Get-CimInstance Win32_Process -Filter "Name='ChatGPT.exe'"|Where-Object{$_.ExecutablePath-eq$p.appExe-and$_.SessionId-eq(Get-Process -Id $PID).SessionId-and$_.CommandLine-notmatch'--user-data-dir'});$ids=@($all|ForEach-Object{$_.ProcessId});ConvertTo-Json -InputObject @($all|Where-Object{$_.ParentProcessId-notin$ids}|ForEach-Object{@{pid=[int]$_.ProcessId}}) -Compress`,info))||[];}
-async function originalPresent(info){return await powershell(`$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;[bool]@(Get-CimInstance Win32_Process -Filter "Name='ChatGPT.exe'"|Where-Object{$_.ExecutablePath-eq$p.appExe-and$_.SessionId-eq(Get-Process -Id $PID).SessionId-and$_.CommandLine-notmatch'--user-data-dir'}).Count|ConvertTo-Json`,info);}
+async function originalRoots(info){const value=await nativeHost('inventory',{appExe:info.appExe},async()=>({roots:(await powershell(`$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;$all=@(Get-CimInstance Win32_Process -Filter "Name='ChatGPT.exe'"|Where-Object{$_.ExecutablePath-eq$p.appExe-and$_.SessionId-eq(Get-Process -Id $PID).SessionId-and$_.CommandLine-notmatch'--user-data-dir'});$ids=@($all|ForEach-Object{$_.ProcessId});ConvertTo-Json -InputObject @($all|Where-Object{$_.ParentProcessId-notin$ids}|ForEach-Object{@{pid=[int]$_.ProcessId}}) -Compress`,info))||[]}));return value.roots;}
+async function originalPresent(info){return (await nativeHost('inventory',{appExe:info.appExe},async()=>({present:await powershell(`$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;[bool]@(Get-CimInstance Win32_Process -Filter "Name='ChatGPT.exe'"|Where-Object{$_.ExecutablePath-eq$p.appExe-and$_.SessionId-eq(Get-Process -Id $PID).SessionId-and$_.CommandLine-notmatch'--user-data-dir'}).Count|ConvertTo-Json`,info)}))).present;}
 async function visiblePage(plan){
   const targets=await(await fetch(`http://127.0.0.1:${plan.debugPort}/json/list`,{signal:AbortSignal.timeout(3000)})).json();
   for(const target of targets.filter(t=>t.type==='page'&&t.url.startsWith('app://-/'))){

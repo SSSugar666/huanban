@@ -11,7 +11,8 @@ using System.Web.Script.Serialization;
 using Microsoft.Win32.SafeHandles;
 
 // Standard CreateProcess activation of the registered AppExecLink. Only NUL
-// handles are inherited: the GUI must never retain an installer's result pipes.
+// handles and a private stderr file are inherited. The GUI must never retain
+// an installer's result pipes; early JavaScript errors must still be recorded.
 internal static class RuntimeAlias {
   [StructLayout(LayoutKind.Sequential)] struct Security {public uint Size;public IntPtr Descriptor;[MarshalAs(UnmanagedType.Bool)]public bool Inherit;}
   [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct Startup {public uint Size;public IntPtr Reserved,Desktop,Title;public uint X,Y,Width,Height,CharsX,CharsY,Fill,Flags;public ushort Show,ReservedSize;public IntPtr ReservedBytes,Input,Output,Error;}
@@ -42,17 +43,20 @@ internal static class RuntimeAlias {
       var block=new StringBuilder();foreach(var item in variables)block.Append(item.Key).Append('=').Append(item.Value).Append('\0');block.Append('\0');environment=Marshal.StringToHGlobalUni(block.ToString());
       var security=new Security{Size=(uint)Marshal.SizeOf(typeof(Security)),Inherit=true};
       using(var nullHandle=CreateFile("NUL",0xC0000000,3,ref security,3,0,IntPtr.Zero)) {
+      using(var errorHandle=CreateFile(Path.Combine(stage,"original-startup.log"),4,7,ref security,4,0x80,IntPtr.Zero)) {
         if(nullHandle.IsInvalid)throw new Win32Exception();
+        if(errorHandle.IsInvalid)throw new Win32Exception();
         IntPtr size=IntPtr.Zero;InitializeProcThreadAttributeList(IntPtr.Zero,1,0,ref size);attributes=Marshal.AllocHGlobal(size);
         if(!InitializeProcThreadAttributeList(attributes,1,0,ref size))throw new Win32Exception();attributesReady=true;
-        handleList=Marshal.AllocHGlobal(IntPtr.Size);Marshal.WriteIntPtr(handleList,nullHandle.DangerousGetHandle());
-        if(!UpdateProcThreadAttribute(attributes,0,new IntPtr(0x20002),handleList,new IntPtr(IntPtr.Size),IntPtr.Zero,IntPtr.Zero))throw new Win32Exception();
+        handleList=Marshal.AllocHGlobal(IntPtr.Size*2);Marshal.WriteIntPtr(handleList,nullHandle.DangerousGetHandle());Marshal.WriteIntPtr(handleList,IntPtr.Size,errorHandle.DangerousGetHandle());
+        if(!UpdateProcThreadAttribute(attributes,0,new IntPtr(0x20002),handleList,new IntPtr(IntPtr.Size*2),IntPtr.Zero,IntPtr.Zero))throw new Win32Exception();
         // The helper itself is hidden, but its original GUI must be shown.
         // Do not inherit the helper's hidden startup state through activation.
-        var startup=new StartupEx{Attributes=attributes,Startup=new Startup{Size=(uint)Marshal.SizeOf(typeof(StartupEx)),Flags=0x101,Show=1,Input=nullHandle.DangerousGetHandle(),Output=nullHandle.DangerousGetHandle(),Error=nullHandle.DangerousGetHandle()}};
+        var startup=new StartupEx{Attributes=attributes,Startup=new Startup{Size=(uint)Marshal.SizeOf(typeof(StartupEx)),Flags=0x101,Show=1,Input=nullHandle.DangerousGetHandle(),Output=nullHandle.DangerousGetHandle(),Error=errorHandle.DangerousGetHandle()}};
         ProcessInfo child;
         if(!CreateProcess(null,new StringBuilder(command),IntPtr.Zero,IntPtr.Zero,true,0x08000000|0x80000|0x400,environment,null,ref startup,out child))throw new Win32Exception();
         CloseHandle(child.Thread);CloseHandle(child.Process);Console.WriteLine(json.Serialize(new{pid=child.Pid}));
+      }
       }
       return 0;
     } catch(Exception error){var native=error as Win32Exception;Console.Error.WriteLine(native==null?"Official alias launch failed.":"Official alias launch failed (Windows "+native.NativeErrorCode+").");return 1;}

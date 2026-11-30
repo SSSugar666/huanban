@@ -35,9 +35,10 @@ internal static class RuntimeWatcher {
       var active=Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(activeFile));string file=Path.GetFullPath((string)active["plan"]);
       if(Path.GetDirectoryName(Path.GetDirectoryName(file))!=sessions||Path.GetFileName(file)!="runtime-plan.json")return false;NoLinks(file);
       var plan=Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(file));
-      return !Convert.ToBoolean(plan["probe"])&&Convert.ToInt32(plan["guiPid"])==process.Id&&String.Equals((string)plan["appExe"],process.MainModule.FileName,StringComparison.OrdinalIgnoreCase)&&DateTime.Parse((string)plan["guiCreated"],CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.RoundtripKind).ToUniversalTime()==process.StartTime.ToUniversalTime();
+      return !Convert.ToBoolean(plan["probe"])&&Convert.ToInt32(plan["guiPid"])==process.Id&&String.Equals((string)plan["appExe"],process.MainModule.FileName,StringComparison.OrdinalIgnoreCase)&&SameCreation(DateTime.Parse((string)plan["guiCreated"],CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.RoundtripKind).ToUniversalTime(),process.StartTime.ToUniversalTime());
     }catch{return false;}
   }
+  static bool SameCreation(DateTime serialized,DateTime actual){return serialized.Ticks/10==actual.Ticks/10;}
   static readonly object AttemptLock=new object();
   static readonly Dictionary<int,long> InFlight=new Dictionary<int,long>();
   static readonly Dictionary<int,DateTime> RetryAfter=new Dictionary<int,DateTime>();
@@ -80,6 +81,8 @@ internal static class RuntimeWatcher {
     try{
       string programs=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),exe=Path.Combine(programs,@"WindowsApps\OpenAI.Codex_26.1120.6357.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe");
       DateTime now=DateTime.UtcNow;
+      var microsecond=new DateTime(now.Ticks-now.Ticks%10,DateTimeKind.Utc);
+      if(!SameCreation(microsecond,microsecond.AddTicks(9))||SameCreation(microsecond,microsecond.AddTicks(10)))throw new Exception();
       if(!Candidate(exe,programs,1,1,now.AddSeconds(-2),now,false)||Candidate(exe,programs,2,1,now,now,false)||Candidate(exe,programs,1,1,now.AddSeconds(-31),now,false)||Candidate(exe,programs,1,1,now,now,true)||Candidate(exe.Replace("OpenAI.Codex_","Other.Codex_"),programs,1,1,now,now,false)||Candidate(exe,programs,1,1,now.AddSeconds(1),now,false))throw new Exception();
       Attempted[123]=456;InFlight[123]=456;
       if(!FinishDispatch(123,456,75)||Attempted.ContainsKey(123)||InFlight.ContainsKey(123)||!RetryAfter.ContainsKey(123))throw new Exception();

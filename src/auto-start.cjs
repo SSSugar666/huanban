@@ -15,8 +15,9 @@ function managed(activeFile,sessions,snapshot,target){
     return plan.probe!==true&&plan.guiPid===target.pid&&plan.appExe.toLowerCase()===snapshot.path.toLowerCase()&&plan.guiCreated===snapshot.created&&active.guiCreated===snapshot.created;
   }catch{return false;}
 }
-async function inspect(powershell,target){
+async function inspect(powershell,target,fastInspect){
   if(!validTarget(target))throw Error('INVALID_AUTO_TARGET');
+  if(fastInspect)return fastInspect(target.pid);
   return powershell(`$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;$w=Get-CimInstance Win32_Process -Filter ('ProcessId='+[int]$p.pid);if($w){$v=Get-Process -Id ([int]$p.pid) -ErrorAction Stop;@{path=$w.ExecutablePath;commandLine=$w.CommandLine;ticks=$v.StartTime.ToUniversalTime().Ticks.ToString();started=([DateTimeOffset]$v.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds();created=$w.CreationDate.ToUniversalTime().ToString('o');session=$v.SessionId;currentSession=(Get-Process -Id $PID).SessionId}|ConvertTo-Json -Compress}`,target);
 }
 module.exports={validTarget,eligible,managed,inspect};
