@@ -41,12 +41,20 @@ function unloadAgent(){
   // Address only this label in the current user's GUI domain.
   try{launchctl(['print','gui/'+process.getuid()+'/'+label])}catch(error){if([3,113].includes(error.exitStatus))return false;throw error}
   launchctl(['bootout','gui/'+process.getuid()+'/'+label]);
+  const {data}=locations();privateDirectory(data);
+  atomic(path.join(data,'agent-handoff.json'),JSON.stringify({at:Date.now()}));
   return true;
 }
 async function enable(){
   const paths=locations();ownedBundle(paths.bundle);
   privateDirectory(path.dirname(paths.agent));noLinks(paths.agent);
-  const handoff=unloadAgent();atomic(paths.agent,agentPlist(paths.root));settings(true);
+  let handoff=unloadAgent();
+  try{
+    const file=path.join(locations().data,'agent-handoff.json');noLinks(file);
+    const at=JSON.parse(fs.readFileSync(file,'utf8')).at;
+    handoff ||= Number.isFinite(at)&&Date.now()>=at&&Date.now()-at<15000;
+  }catch{}
+  atomic(paths.agent,agentPlist(paths.root));settings(true);
   execFileSync('/usr/bin/plutil',['-lint',paths.agent],{stdio:'ignore',timeout:3000});
   if(process.env.GITHUB_ACTIONS==='true'){
     for(const args of [['print','gui/'+process.getuid()],['print-disabled','gui/'+process.getuid()]]){

@@ -7,8 +7,8 @@ import {createRequire} from 'node:module';
 const {discover}=createRequire(import.meta.url)('../src/macos-discovery.cjs');
 test('Mac discovery distinguishes present files from verified usable integration',()=>{
  const app=fs.mkdtempSync(path.join(os.tmpdir(),'huanban-mac-bundle-'));
- fs.mkdirSync(path.join(app,'Contents','MacOS'),{recursive:true});fs.mkdirSync(path.join(app,'Contents','Resources'));
- for(const file of ['Info.plist','MacOS/Codex','Resources/codex'])fs.writeFileSync(path.join(app,'Contents',file),'fixture');
+ fs.mkdirSync(path.join(app,'Contents','MacOS'),{recursive:true});fs.mkdirSync(path.join(app,'Contents','Resources','codex-cli','CodexCLI.app','Contents','MacOS'),{recursive:true});
+ for(const file of ['Info.plist','MacOS/Codex','Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex'])fs.writeFileSync(path.join(app,'Contents',file),'fixture');
  try{
   const run=(exe)=>{if(exe.endsWith('plutil'))return JSON.stringify({CFBundleExecutable:'Codex',CFBundleIdentifier:'fixture.invalid'});return ''};
   const [report]=discover({platform:'darwin',candidates:[app],run});

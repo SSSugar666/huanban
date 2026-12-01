@@ -25,6 +25,9 @@ jobs:
       - name: Probe official Mac application
         if: ${{ !cancelled() }}
         run: bash install/macos/probe-original.sh
+      - name: Check isolated Mac desktop attachment
+        if: ${{ !cancelled() && env.HUANBAN_ORIGINAL_APP != '' }}
+        run: node tools/smoke-macos-desktop.mjs
       - run: npm test
         env:
           HUANBAN_MAC_KEYCHAIN_TESTS: '1'
@@ -36,6 +39,7 @@ jobs:
             dist/macos-*/*.zip
             dist/macos-*/SHA256SUMS
             dist/macos-*/status-window.png
+            dist/macos-*/original-isolated-window.png
           if-no-files-found: error
   test:
     strategy:
