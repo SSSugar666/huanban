@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=
 const {spawn}=require('node:child_process');
 const {atomic}=require('./vault.cjs');
 const {platformPaths}=require('./platform.cjs');
-const {host}=require('./macos-process.cjs');
+const {host,acquireLock}=require('./macos-process.cjs');
 const {checkCompatibility}=require('./compatibility.cjs');
 const {verifyListener}=require('./runtime-ui.cjs');
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -18,7 +18,7 @@ function sessionPlan(active,sessions){
   noLinks(active.plan);return JSON.parse(fs.readFileSync(active.plan,'utf8'));
 }
 async function choosePort(){const server=net.createServer();await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port}
-async function launch({probe=false,automatic=null,root=path.resolve(__dirname,'..'),discover=require('./macos-discovery.cjs').discover}={}){
+async function launchUnlocked({probe=false,automatic=null,root=path.resolve(__dirname,'..'),discover=require('./macos-discovery.cjs').discover}={}){
   if(process.platform!=='darwin')throw Error('MACOS_REQUIRED');
   const apps=discover().filter(app=>app.vendorVerified&&app.enginePresent&&app.appExecutablePresent&&app.supportedArchitecture);
   if(apps.length!==1)throw Error(apps.length?'MULTIPLE_ORIGINAL_APPS':'VERIFIED_ORIGINAL_REQUIRED');
@@ -89,6 +89,12 @@ async function launch({probe=false,automatic=null,root=path.resolve(__dirname,'.
     await sleep(250);
   }
   throw Error('RUNTIME_ATTACHMENT_UNCONFIRMED');
+}
+async function launch(options={}){
+  if(process.platform!=='darwin')throw Error('MACOS_REQUIRED');
+  const data=platformPaths().data;privateDirectory(data);
+  const lock=await acquireLock(path.join(data,'launch.lock'),options);
+  try{return await launchUnlocked(options)}finally{await lock.release()}
 }
 module.exports={launch,noLinks,privateDirectory,sessionPlan};
 if(require.main===module)launch({probe:process.argv.includes('--probe')}).then(result=>console.log(JSON.stringify(result))).catch(error=>{console.log(JSON.stringify({ok:false,code:error.message}));process.exitCode=1});

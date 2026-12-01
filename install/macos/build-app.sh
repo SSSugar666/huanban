@@ -13,7 +13,7 @@ test ! -e "$app" || { echo 'BUILD_OUTPUT_EXISTS' >&2; exit 1; }
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/runtime" "$app/Contents/Resources/bin" "$app/Contents/Resources/src"
 bash install/macos/build-core.sh
 xcrun swiftc -O -framework AppKit install/macos/Huanban.swift -o "$app/Contents/MacOS/Huanban"
-cp bin/RuntimeHost bin/RuntimeShim bin/VaultCrypt "$app/Contents/Resources/bin/"
+cp bin/RuntimeHost bin/RuntimeShim bin/RuntimeLock bin/VaultCrypt "$app/Contents/Resources/bin/"
 cp "$(command -v node)" "$app/Contents/Resources/runtime/node"
 cp src/*.cjs src/menu.js "$app/Contents/Resources/src/"
 cp package.json LICENSE THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"

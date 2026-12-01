@@ -22,6 +22,8 @@ jobs:
         run: bash install/macos/probe-original.sh
       - name: Build Mac development application
         run: bash install/macos/build-app.sh
+      - name: Check Mac installation and removal
+        run: node tools/smoke-macos-install.mjs
       - run: npm test
         env:
           HUANBAN_MAC_KEYCHAIN_TESTS: '1'

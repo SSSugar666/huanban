@@ -15,4 +15,18 @@ function host(action,input,{root=path.resolve(__dirname,'..'),spawnProcess=spawn
     child.stdin.end(JSON.stringify(input));
   });
 }
-module.exports={host};
+function acquireLock(file,{root=path.resolve(__dirname,'..')}={}){
+  return new Promise((resolve,reject)=>{
+    const child=spawn(path.join(root,'bin','RuntimeLock'),[file],{stdio:['pipe','pipe','ignore']});
+    let settled=false,output='';
+    const fail=()=>{if(settled)return;settled=true;clearTimeout(timer);child.stdin.end();reject(Error('RUNTIME_LAUNCH_BUSY'))};
+    const timer=setTimeout(()=>{child.kill();fail()},5000);
+    child.stdin.on('error',()=>{});child.once('error',fail);child.once('exit',fail);
+    child.stdout.on('data',bytes=>{
+      if(settled)return;output+=bytes.toString();
+      if(output==='READY\n'){settled=true;clearTimeout(timer);resolve({release:()=>new Promise(done=>{if(child.exitCode!==null)return done();child.once('exit',done);child.stdin.end()})})}
+      else if(output.length>64){child.kill();fail()}
+    });
+  });
+}
+module.exports={host,acquireLock};
