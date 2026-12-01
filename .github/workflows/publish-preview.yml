@@ -62,6 +62,7 @@ jobs:
             gh release create "$RELEASE_TAG" --verify-tag --draft --prerelease --title "换班 ${RELEASE_TAG#v}" --notes-file release/NOTES.md
           fi
           gh release upload "$RELEASE_TAG" .release/publish/* --clobber
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > .release-uploaded.json
+          release_api_url="$(gh release view "$RELEASE_TAG" --json apiUrl --jq .apiUrl)"
+          gh api "$release_api_url" > .release-uploaded.json
           node -e 'const f=require("fs"),c=require("crypto"),r=require("./.release-uploaded.json"),names=f.readdirSync(".release/publish");if(r.assets.length!==names.length)process.exit(1);for(const name of names){const b=f.readFileSync(".release/publish/"+name),a=r.assets.find(a=>a.name===name);if(!a||a.size!==b.length||a.digest!=="sha256:"+c.createHash("sha256").update(b).digest("hex"))process.exit(1)}'
           gh release edit "$RELEASE_TAG" --draft=false --prerelease

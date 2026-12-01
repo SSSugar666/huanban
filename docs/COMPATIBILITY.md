@@ -4,16 +4,24 @@
 
 ## 当前可交付范围
 
-| 环境 | 当前状态 | 安装包 |
-| --- | --- | --- |
-| Windows x64，官方商店包 26.1120.6357.0 | 预览版；有本机验证，尚未完成第二台干净电脑和全部日常启动验收 | EXE |
-| 其他 Windows 应用版本 | 启动时进行协议检查；检查通过仍不等同于头像菜单、生命周期均已兼容 | 未独立认证 |
-| macOS Apple Silicon | 已实现基础路径、Keychain 加密和浏览器打开；原版接入及安装器待完成 | 无 |
-| macOS Intel | 基础模块已通过 CI；桌面接入待完成 | 无 |
+| 环境                                   | 当前状态                                                                      | 安装包     |
+| -------------------------------------- | ----------------------------------------------------------------------------- | ---------- |
+| Windows x64，官方商店包 26.1120.6357.0 | 预览版；有本机验证，尚未完成第二台干净电脑和全部日常启动验收                  | EXE        |
+| 其他 Windows 应用版本                  | 启动时进行协议检查；检查通过仍不等同于头像菜单、生命周期均已兼容              | 未独立认证 |
+| macOS 14+ Apple Silicon                | 实验预览；macOS 15、26 CI 通过安装生命周期、官方引擎及隔离原版窗口接入        | ARM64 DMG  |
+| macOS Intel                            | 换班自身原生模块通过 CI；当前核验的官方客户端仅含 ARM64，无法验证原版账号接入 | 不提供     |
 
 支持计划限定为 Windows x64 与 Mac 双架构，Windows ARM64、Linux 不纳入适配。
 
-当前 EXE 无法在 macOS 使用。Mac 基础凭证模块已实现，但完整启动器、自启动、窗口接入和安装/卸载尚未完成。不能仅替换安装文件扩展名或重新压缩便宣称跨平台。
+Windows EXE 与 Mac DMG 独立构建。Mac 已实现启动器、当前用户自启动、原版窗口接入和安装/卸载；真实账号人工全流程、整机重启及长期续期仍待验收。包采用临时签名，未取得 Developer ID 签名和 Apple 公证。
+
+### preview.21 验证记录
+
+- 源提交：`ef6199194484b50821d61c7ffd8310c54896a83d`。
+- [CI：8 项全部通过](https://github.com/SSSugar666/huanban/actions/runs/46636253767)。Mac ARM64 分别在 macOS 15 与 26 验证；Intel 检查自身模块，原版接入因官方包架构不匹配明确跳过。
+- Mac 官方包：`26.1120.50957`；原生引擎：`0.171.0-alpha.13.2`。检查 Apple 信任链、OpenAI Team ID、应用标识、架构及原生协议。
+- DMG 经原生校验、只读挂载、首次/重复安装、启用/停用、卸载验证；发布文件的 SHA256 与通过安装验证的同一份映像绑定。
+- 原版窗口在隔离配置中确认原生连接、渲染桥接和公开账号列表，没有使用真实账号。真实账号完整切换尚未人工验证。
 
 ## 统一使用体验
 
@@ -51,7 +59,6 @@ Apple 分发要求：[Developer ID](https://developer.apple.com/developer-id/)�
 
 单元测试、匿名原版启动或独立后端切换均是必要证据的一部分，不能单独作为“开箱即用”“全平台支持”或稳定版发布的依据。
 
-
 ---
 
 以下保留既有版本的验证记录；历史实现不代表当前安装方式。
@@ -66,7 +73,7 @@ Measured package 26.1120.6357.0 / engine 0.171.0-alpha.13.2 passed clean-Home na
 
 Two real credential sources also completed original → saved → original in one isolated native backend, with principal verification and successful quota reads at each step. Both entries remained in the test store. The user's running GUI was not switched and no model tasks were sent. This does not validate the GUI's own complete account lifecycle, inference after switching or long-lived refresh.
 
-The uninstall worker passed against an isolated disposable component tree while retaining the opaque account data file. It was not used to uninstall the user's active app. A second physical clean Windows machine, future package versions, macOS/Linux and non-Store distributions have not been verified. The package remains a preview.
+The uninstall worker passed against an isolated disposable component tree while retaining the opaque account data file. It was not used to uninstall the user's active app. A second physical clean Windows machine, future package versions and non-Store Windows distributions have not been verified. Mac preview.21 evidence is recorded above. The package remains a preview.
 
 ## 0.5 runtime route
 
@@ -96,15 +103,15 @@ Measured on 2026-11-30:
 Passing unit tests and structural discovery are not evidence of successful real
 account switching. Record each layer separately:
 
-| Layer | Required evidence |
-| --- | --- |
-| Source | Original source hash unchanged; generated JS parses; native unpacked flags preserved |
-| Startup | App copy opens; main IPC bridge and injected menu report ready |
-| Menu | Avatar menu contains Add account and keyboard-accessible saved account rows |
-| Login | Official browser login completes; native identity matches saved metadata |
-| Switch | A → B → A, actual engine identity agrees, current thread resumes correctly |
-| Refresh | Expiry/401 path is handled by the selected account's helper |
-| Busy | Active turn, pending approval and active voice session cannot be switched away |
+| Layer    | Required evidence                                                                      |
+| -------- | -------------------------------------------------------------------------------------- |
+| Source   | Original source hash unchanged; generated JS parses; native unpacked flags preserved   |
+| Startup  | App copy opens; main IPC bridge and injected menu report ready                         |
+| Menu     | Avatar menu contains Add account and keyboard-accessible saved account rows            |
+| Login    | Official browser login completes; native identity matches saved metadata               |
+| Switch   | A → B → A, actual engine identity agrees, current thread resumes correctly             |
+| Refresh  | Expiry/401 path is handled by the selected account's helper                            |
+| Busy     | Active turn, pending approval and active voice session cannot be switched away         |
 | Recovery | Lost response, helper death, app restart, corrupt vault and expired login fail visibly |
 
 Only publish support claims for completed layers. Other builds are provisional

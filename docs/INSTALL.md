@@ -2,13 +2,28 @@
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/SSSugar666/huanban/releases) 或 [Gitee Releases](https://gitee.com/sssugar0310/codex-account-menu/releases) 下载 Windows x64 EXE。旁边的 `.sha256` 文件用于核对下载完整性。
+从 [GitHub Releases](https://github.com/SSSugar666/huanban/releases/tag/v0.6.0-preview.21) 或 [Gitee Releases](https://gitee.com/sssugar0310/codex-account-menu/releases/v0.6.0-preview.21) 选择对应系统的安装包。旁边的 `.sha256` 文件用于核对下载完整性。
+
+### Windows x64
 
 运行 EXE 后等待完成，再点击「打开 ChatGPT」。安装器内含运行时，无需 Node、插件 ZIP 或终端命令。首次接入可能请求正常重开原版；原版拒绝退出时会停止接入。
 
 安装后双击桌面「换班」会直接显示状态页；重复点击唤回已有状态页。它不再仅请求打开已经运行的原版。状态页中的「打开 ChatGPT」按钮才启动原版接入。
 
 同版本再次运行安装包也可显示状态，并提供「修复安装」。桌面状态页提供「刷新状态」，不会自动安装或重开原版。
+
+### Mac M 系列（实验预览）
+
+需要 macOS 14 或更新系统，以及与本机架构匹配的官方 Codex 应用。
+
+1. 下载 `macos-arm64.dmg`，打开磁盘映像中的「换班」。
+2. 在状态窗口完成安装。组件安装到当前用户的 `~/Applications/Huanban.app`，无需另外安装 Node。
+3. 点击打开原版的按钮。首次接入可能需要正常退出并重新打开原版；正在使用的旧窗口不会被强制结束。
+4. 以后照常使用原版图标。状态窗口用于启用、停用、卸载和查看状态。
+
+此包采用临时签名，尚未取得 Developer ID 签名和 Apple 公证，系统可能阻止首次打开。按系统提供的「隐私与安全性」提示处理；不要关闭 Gatekeeper 或 SIP。若系统未提供允许打开的选项，保留错误信息并反馈。
+
+Mac 已通过 CI 的安装、启停、卸载、官方引擎与隔离窗口接入检查；真实账号添加、额度和完整切换流程尚未完成人工验收。当前核验的官方客户端只有 ARM64，因此不提供 Intel 安装包。
 
 ## 添加与切换
 
@@ -18,33 +33,36 @@
 
 ## 日常启动
 
-照常打开开始菜单中的 ChatGPT 图标。安装器登记当前用户登录启动项，后台助手在发现原版新窗口时尝试接入。它不会在登录 Windows 时主动打开原版。
+照常打开原版图标。安装器登记当前用户登录启动项（Windows 启动项、Mac LaunchAgent），后台助手在发现原版新窗口时尝试接入。它不会在系统登录时主动打开原版。
 
 启动项被系统禁用时，可在桌面「换班」状态页点击「打开 ChatGPT」。安装状态、后台存在和头像菜单已接入是不同状态，菜单是否出现请以原版头像为准。
 
 ## 关闭、停用与卸载
 
-| 操作 | 效果 |
-| --- | --- |
-| 关闭窗口 | 只关闭状态页，保留当前开关状态 |
-| 停用并退出 | 关闭账号操作、移除登录启动项，等待助手退出；保留原版窗口和加密账号 |
-| 启用换班 | 恢复功能、登录启动项和助手，无需重装 |
+| 操作               | 效果                                                                       |
+| ------------------ | -------------------------------------------------------------------------- |
+| 关闭窗口           | 只关闭状态页，保留当前开关状态                                             |
+| 停用并退出         | 关闭账号操作、移除登录启动项，等待助手退出；保留原版窗口和加密账号         |
+| 启用换班           | 恢复功能、登录启动项和助手，无需重装                                       |
 | Windows 设置中卸载 | 尝试正常关闭受管原版，移除本工具组件及所属快捷方式，保留加密账号与诊断记录 |
+| Mac 状态窗口中卸载 | 移除本项目的应用和 LaunchAgent，保留加密账号、Keychain 密钥与原版应用      |
 
 已加载的协议组件随原版正常退出而释放。停用助手不等于强行卸载进程内全部组件。卸载不等于撤销服务端登录授权。
 
 ## 文件位置
 
-| 内容 | 当前用户路径 |
-| --- | --- |
-| 组件 | `%LOCALAPPDATA%\Programs\CodexAccountMenuRuntime\<版本>` |
-| 开关 | `%LOCALAPPDATA%\CodexAccountMenu\integration.json` |
-| 加密账号 | `%LOCALAPPDATA%\CodexAccountMenu\Original\accounts.dpapi` |
-| 安装结果 | `%LOCALAPPDATA%\CodexAccountMenu\runtime-setup-result.json` |
+| 内容     | 当前用户路径                                                 |
+| -------- | ------------------------------------------------------------ |
+| 组件     | `%LOCALAPPDATA%\Programs\CodexAccountMenuRuntime\<版本>`     |
+| 开关     | `%LOCALAPPDATA%\CodexAccountMenu\integration.json`           |
+| 加密账号 | `%LOCALAPPDATA%\CodexAccountMenu\Original\accounts.dpapi`    |
+| 安装结果 | `%LOCALAPPDATA%\CodexAccountMenu\runtime-setup-result.json`  |
 | 启动结果 | `%LOCALAPPDATA%\CodexAccountMenu\runtime-launch-result.json` |
-| 会话诊断 | `%LOCALAPPDATA%\CodexAccountMenu\RuntimeSessions` |
+| 会话诊断 | `%LOCALAPPDATA%\CodexAccountMenu\RuntimeSessions`            |
 
 内部路径保留早期名称，升级不迁移账号目录。DPAPI 文件不能直接复制到另一用户或 Mac 使用。
+
+Mac 组件位于 `~/Applications/Huanban.app`，数据位于 `~/Library/Application Support/Huanban`，账号文件为 `Original/accounts.sealed`，登录项为 `~/Library/LaunchAgents/community.huanban.companion.plist`。新电脑需重新通过官方页面添加账号。
 
 ## 常见问题
 
@@ -56,4 +74,4 @@
 
 **原版更新后无法使用。** 内部协议可能变化。兼容检查失败时停止接入；反馈时提供原版版本、换班版本和错误码，勿上传原始会话、账号文件或令牌。
 
-**Mac 能安装吗？** 当前没有 macOS 包，详见[支持范围](COMPATIBILITY.md)。
+**Mac 能安装吗？** M 系列提供实验预览 DMG；Intel 暂不提供。验证边界见[支持范围](COMPATIBILITY.md)。

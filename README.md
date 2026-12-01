@@ -5,7 +5,8 @@
 <h1 align="center">换班 · Huanban</h1>
 <p align="center">在 Codex 的头像菜单里，管理和切换账号。</p>
 <p align="center">
-  <a href="https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.20/Huanban-0.6.0-preview.20-windows-x64.exe"><strong>下载 Windows 安装包</strong></a> ·
+  <a href="https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.21/Huanban-0.6.0-preview.21-windows-x64.exe"><strong>下载 Windows 安装包</strong></a> ·
+  <a href="https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.21/Huanban-0.6.0-preview.21-macos-arm64.dmg"><strong>下载 Mac M 系列</strong></a> ·
   <a href="docs/INSTALL.md">使用指南</a> ·
   <a href="docs/CROSS-PLATFORM.md">平台适配</a> ·
   <a href="https://github.com/SSSugar666/huanban/issues">问题反馈</a>
@@ -17,20 +18,21 @@
 
 换班是 Codex 桌面端的社区账号管理工具。在原有头像菜单中添加账号、手动切换，查看各账号的 5 小时与每周额度。日常操作留在原版界面，桌面入口用于查看状态和启停功能。
 
-> 当前发布版本为 **0.6.0-preview.20**，仅提供 **Windows x64 预览版**。本项目非 OpenAI 官方产品，依赖原版内部接口。
+> 当前版本 **0.6.0-preview.21**：提供 **Windows x64 预览版**与 **Mac M 系列实验预览版**。本项目非 OpenAI 官方产品，依赖原版内部接口。
 
 ## 下载安装
 
-**[下载 Windows x64 安装包（EXE，约 38 MB）](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.20/Huanban-0.6.0-preview.20-windows-x64.exe)**
+**[下载 Windows x64 安装包（EXE，约 38 MB）](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.21/Huanban-0.6.0-preview.21-windows-x64.exe)**
 
-[备用下载：Gitee](https://gitee.com/sssugar0310/codex-account-menu/releases/download/v0.6.0-preview.20/Huanban-0.6.0-preview.20-windows-x64.exe) · [SHA256 校验文件](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.20/Huanban-0.6.0-preview.20-windows-x64.exe.sha256) · [完整发布说明](https://github.com/SSSugar666/huanban/releases/tag/v0.6.0-preview.20)
+[备用下载：Gitee](https://gitee.com/sssugar0310/codex-account-menu/releases/download/v0.6.0-preview.21/Huanban-0.6.0-preview.21-windows-x64.exe) · [SHA256 校验文件](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.21/Huanban-0.6.0-preview.21-windows-x64.exe.sha256) · [完整发布说明](https://github.com/SSSugar666/huanban/releases/tag/v0.6.0-preview.21)
 
-| 系统与架构 | 支持状态 | 安装包 |
-| :--- | :--- | :--- |
-| Windows x64 | 预览版 | 已发布 |
-| macOS · M 系列 / Intel | 开发中 | 尚未发布 |
+| 系统与架构         | 支持状态 | 安装包                                                                                                                           |
+| :----------------- | :------- | :------------------------------------------------------------------------------------------------------------------------------- |
+| Windows x64        | 预览版   | [EXE 安装包](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.21/Huanban-0.6.0-preview.21-windows-x64.exe) |
+| macOS 14+ · M 系列 | 实验预览 | [DMG 安装包](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.21/Huanban-0.6.0-preview.21-macos-arm64.dmg) |
+| macOS · Intel      | 暂不提供 | 当前核验的官方客户端仅含 ARM64                                                                                                   |
 
-Mac 已加入凭证存储、路径、登录打开和应用发现等基础模块，尚未完成原版桌面接入与安装器。详细进度见[跨平台适配](docs/CROSS-PLATFORM.md)，原版版本要求见[兼容性说明](docs/COMPATIBILITY.md)。
+Mac 包已完成原生安装生命周期和隔离原版窗口接入验证，尚未完成真实账号的人工全流程验收。包采用临时签名，未取得 Developer ID 签名与 Apple 公证。详细进度见[跨平台适配](docs/CROSS-PLATFORM.md)，原版版本要求见[兼容性说明](docs/COMPATIBILITY.md)。
 
 ## 开始使用
 
@@ -44,12 +46,12 @@ Mac 已加入凭证存储、路径、登录打开和应用发现等基础模块�
 
 ## 功能
 
-| 功能 | 说明 |
-| :--- | :--- |
-| 头像内管理 | 在原版菜单添加和选择账号，不增加日常管理窗口 |
-| 额度显示 | 按账号显示 5 小时、每周剩余额度与重置时间 |
-| 本地凭证 | Windows 发布版使用当前用户 DPAPI 加密新增账号凭证 |
-| 状态与开关 | 查看版本和后台状态，启用、停用或刷新状态 |
+| 功能       | 说明                                                             |
+| :--------- | :--------------------------------------------------------------- |
+| 头像内管理 | 在原版菜单添加和选择账号，不增加日常管理窗口                     |
+| 额度显示   | 按账号显示 5 小时、每周剩余额度与重置时间                        |
+| 本地凭证   | Windows 使用当前用户 DPAPI；Mac 使用 Keychain 密钥与 AES-256-GCM |
+| 状态与开关 | 查看版本和后台状态，启用、停用或刷新状态                         |
 
 ## 使用边界
 
@@ -67,15 +69,15 @@ npm test
 powershell -ExecutionPolicy Bypass -File install/Build-Runtime-Package.ps1
 ```
 
-| 文档 | 内容 |
-| :--- | :--- |
-| [使用指南](docs/INSTALL.md) | 安装、切号、启停、卸载与常见问题 |
-| [兼容性说明](docs/COMPATIBILITY.md) | 已验证版本、支持范围与验收要求 |
-| [跨平台适配](docs/CROSS-PLATFORM.md) | Mac 双架构的开发进度 |
-| [架构说明](docs/ARCHITECTURE.md) | 接入方式、账号事务与凭证生命周期 |
-| [参与开发](CONTRIBUTING.md) | 开发准备、检查与提交要求 |
-| [发布规范](docs/RELEASING.md) | 平台声明、版本包、校验与发布流程 |
-| [版本记录](CHANGELOG.md) | 已发布版本的变化 |
+| 文档                                 | 内容                             |
+| :----------------------------------- | :------------------------------- |
+| [使用指南](docs/INSTALL.md)          | 安装、切号、启停、卸载与常见问题 |
+| [兼容性说明](docs/COMPATIBILITY.md)  | 已验证版本、支持范围与验收要求   |
+| [跨平台适配](docs/CROSS-PLATFORM.md) | Mac 实现、验证范围与架构限制     |
+| [架构说明](docs/ARCHITECTURE.md)     | 接入方式、账号事务与凭证生命周期 |
+| [参与开发](CONTRIBUTING.md)          | 开发准备、检查与提交要求         |
+| [发布规范](docs/RELEASING.md)        | 平台声明、版本包、校验与发布流程 |
+| [版本记录](CHANGELOG.md)             | 已发布版本的变化                 |
 
 ## 反馈与许可
 
