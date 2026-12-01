@@ -1,5 +1,9 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: [main, 'codex/**']
+    paths-ignore: ['**/*.md']
+  pull_request:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -22,6 +26,9 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build Mac development application
         run: bash install/macos/build-app.sh
+      - name: Validate Mac release files
+        if: runner.arch == 'ARM64'
+        run: node tools/prepare-macos-release.mjs
       - name: Check Mac installation and removal
         run: bash install/macos/check-disk-image.sh
       - name: Probe official Mac application
@@ -39,9 +46,7 @@ jobs:
         with:
           name: Huanban-development-${{ matrix.os }}
           path: |
-            dist/macos-*/*.zip
-            dist/macos-*/*.dmg
-            dist/macos-*/SHA256SUMS
+            dist/macos-release/*
             dist/macos-*/status-window.png
             dist/macos-*/original-isolated-window.png
           if-no-files-found: error

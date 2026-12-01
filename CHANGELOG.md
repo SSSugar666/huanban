@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0-preview.21
+
+- Add an experimental macOS Apple Silicon application and DMG with per-user installation, login startup, status controls and removal that retains encrypted accounts.
+- Bind the Mac CLI adapter through signed Electron utility helpers to the exact original GUI PID and creation time. Keep original app files and transport settings intact.
+- Protect Mac credentials with Keychain and AES-GCM; verify loopback listeners and serialize launches.
+- Keep feature state consistent across atomic file replacements without flickering on identical settings.
+- Publish Windows and Mac packages only from one successful CI source, with combined manifests and SHA256 verification. Intel original-client integration remains unavailable for the ARM64-only official package validated here.
+
 ## 0.6.0-preview.20
 
 - Redesign the installation and status page with a clear enabled badge, separate background/startup/version fields, and a prominent Open ChatGPT action.

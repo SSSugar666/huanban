@@ -46,7 +46,7 @@ do {
           var plan = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: file))) as? [String: Any],
           let node = plan["node"] as? String, node.hasPrefix("/"),
           let entry = plan["entry"] as? String, entry.hasPrefix("/"),
-          let appExe = plan["appExe"] as? String else { throw ShimError.rejected }
+          let appExe = plan["appExe"] as? String, appExe.hasPrefix("/") else { throw ShimError.rejected }
     if CommandLine.arguments.contains("app-server") && !CommandLine.arguments.contains("--print-startup-config") {
         for _ in 0..<20 where plan["guiPid"] == nil {
             Thread.sleep(forTimeInterval: 0.05)

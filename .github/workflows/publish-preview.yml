@@ -1,0 +1,67 @@
+name: Publish preview
+on:
+  workflow_dispatch:
+    inputs:
+      ci_run_id:
+        description: Successful CI run for this exact source
+        required: true
+        type: string
+      tag:
+        description: Existing version tag
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.repository == 'SSSugar666/huanban' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.tag }}
+      CI_RUN_ID: ${{ inputs.ci_run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Verify successful source and tag
+        shell: bash
+        run: |
+          node -e 'const v=require("./package.json").version;if(process.env.RELEASE_TAG!=="v"+v||!/^\d+$/.test(process.env.CI_RUN_ID))process.exit(1)'
+          test "$(git rev-parse "$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN_ID" > .ci-run.json
+          node -e 'const r=require("./.ci-run.json");if(r.name!=="CI"||r.head_sha!==process.env.GITHUB_SHA||r.event!=="push"||r.conclusion!=="success"||r.repository.full_name!==process.env.GITHUB_REPOSITORY)process.exit(1)'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Huanban-windows-x64
+          path: .release/windows
+          run-id: ${{ inputs.ci_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Huanban-development-macos-15
+          path: .release/mac
+          run-id: ${{ inputs.ci_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify both platform packages
+        run: node tools/stage-publication.mjs
+      - name: Publish verified preview assets
+        shell: bash
+        run: |
+          if gh release view "$RELEASE_TAG" --json isDraft,tagName,author,assets > .release-state.json 2>/dev/null; then
+            node -e 'const r=require("./.release-state.json"),names=require("fs").readdirSync(".release/publish");if(!r.isDraft||r.tagName!==process.env.RELEASE_TAG||r.author.login!=="github-actions[bot]"||r.assets.some(a=>!names.includes(a.name)))process.exit(1)'
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft --prerelease --title "换班 ${RELEASE_TAG#v}" --notes-file release/NOTES.md
+          fi
+          gh release upload "$RELEASE_TAG" .release/publish/* --clobber
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > .release-uploaded.json
+          node -e 'const f=require("fs"),c=require("crypto"),r=require("./.release-uploaded.json"),names=f.readdirSync(".release/publish");if(r.assets.length!==names.length)process.exit(1);for(const name of names){const b=f.readFileSync(".release/publish/"+name),a=r.assets.find(a=>a.name===name);if(!a||a.size!==b.length||a.digest!=="sha256:"+c.createHash("sha256").update(b).digest("hex"))process.exit(1)}'
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease

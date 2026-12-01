@@ -3,6 +3,10 @@ node_modules/
 *.sealed
 .build/
 dist/
+.release/
+.ci-run.json
+.release-state.json
+.release-uploaded.json
 *.log
 .env
 .env.*

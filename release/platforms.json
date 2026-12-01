@@ -9,9 +9,9 @@
       "machine": 34404
     },
     "macos-arm64": {
-      "status": "in-development",
-      "extension": null,
-      "stage": "desktop-validation"
+      "status": "experimental",
+      "extension": ".dmg",
+      "stage": "isolated-desktop-verified"
     },
     "macos-x64": {
       "status": "in-development",
