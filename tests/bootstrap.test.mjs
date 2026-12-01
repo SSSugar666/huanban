@@ -16,7 +16,7 @@ function start(original) {
   vm.runInNewContext(source, {
     require: (name) =>
       name === 'node:path'
-        ? path
+        ? path.win32
         : name === 'node:fs'
           ? { existsSync: () => original, mkdirSync: (p) => mkdir.push(p) }
           : undefined,
@@ -32,11 +32,11 @@ test('in-place bootstrap preserves the original native home and authentication e
   assert.equal(env.OPENAI_API_KEY, 'synthetic-key');
   assert.equal(env.CODEX_ACCESS_TOKEN, 'synthetic-value');
   assert.equal(env.CODEX_SPARKLE_ENABLED, undefined);
-  assert.equal(env.CAM_DATA_DIR, path.join('C:\\Local', 'CodexAccountMenu', 'Original'));
+  assert.equal(env.CAM_DATA_DIR, path.win32.join('C:\\Local', 'CodexAccountMenu', 'Original'));
   assert.equal(mkdir.length, 1);
 });
 test('legacy isolated bootstrap still keeps its native data separate', () => {
   const { env } = start(false);
-  assert.equal(env.CODEX_HOME, path.join('C:\\Local', 'CodexAccountMenu', 'home'));
+  assert.equal(env.CODEX_HOME, path.win32.join('C:\\Local', 'CodexAccountMenu', 'home'));
   assert.equal(env.OPENAI_API_KEY, undefined);
 });
