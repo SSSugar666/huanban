@@ -6,6 +6,7 @@
   api.report?.('renderer_ready');
   let reportedMenu = false;
   let stateEpoch = 0;
+  let menuEpoch = 0;
   let readQueued=false;
   let state = api.getSnapshot?.() ?? { accounts: [], connected: false, enabled: false },
     loading = false,
@@ -65,16 +66,18 @@
     }
     if (name === 'switch') state.working = true;
     message = '';
+    const actionMenuEpoch = menuEpoch;
     render();
     try {
       const r = await api.request(name, id);
+      if (actionMenuEpoch !== menuEpoch) return;
       message = r.ok
         ? name === 'add'
           ? '账号已添加'
           : ''
-        : r.message;
+        : r.code === 'LOGIN_CANCELLED' ? '' : r.message;
     } catch {
-      message = '连接中断，请核实当前账号后再操作。';
+      if (actionMenuEpoch === menuEpoch) message = '连接中断，请核实当前账号后再操作。';
     } finally {
       state.working = false;
       await read(true);
@@ -287,6 +290,7 @@
       }
       void read();
     } else {
+      if (menuRoot) { menuEpoch++; message = ''; }
       menuRoot?.querySelector('.cam-section')?.remove();
       menuRoot?.querySelectorAll('[data-cam-native-header]').forEach(n => n.removeAttribute('data-cam-native-header'));
       menuRoot = null;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0-preview.20
+
+- Redesign the installation and status page with a clear enabled badge, separate background/startup/version fields, and a prominent Open ChatGPT action.
+- Clear transient avatar-menu feedback when the menu closes. Cancelled sign-in callbacks no longer leave a cancellation message behind.
+- Add the first macOS platform core: application discovery, official browser login dispatch and a Keychain-backed encrypted vault. Apple Silicon and Intel core checks pass in CI; a complete macOS desktop installer is not yet available.
+- Organize download links, supported platforms and documentation in the project README.
+
 ## 0.6.0-preview.19
 
 - Let manual account selection interrupt running old-account turns instead of requiring natural task completion. Confirm interruption, release old subscriptions, and verify the new identity before marking selection. Automatic restore never interrupts tasks.

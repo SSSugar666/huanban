@@ -16,7 +16,7 @@ const data = path.join(process.env.LOCALAPPDATA, 'CodexAccountMenu');
 const sessions = path.join(data, 'RuntimeSessions');
 const activeFile = path.join(sessions, 'active.json');
 const settingsFile=path.join(data,'integration.json');
-const runtimeVersion = '0.6.0-preview.19';
+const runtimeVersion = '0.6.0-preview.20';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function nativeHost(action,input,fallback){
   const exe=path.join(base,'bin','RuntimeHost.exe');
