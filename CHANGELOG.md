@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0-preview.17
+
+- Replace the code-window placeholder with an illustrated pair of shift-worker mascots: one alert, one sleepy, with a small coding mark.
+- Redesign the installation/status page with larger typography, a quiet status panel, flat rounded buttons, the matching mascot and a draggable minimal title area. Retain keyboard focus cues and separate close/disable actions.
+- Embed the artwork in the installer. Keep the existing installation, background and account-switching behavior.
+
 ## 0.6.0-preview.15
 
 - Give 换班 a custom monochrome icon: overlapping code windows with a terminal mark, supplied as editable SVG and multi-resolution Windows ICO.

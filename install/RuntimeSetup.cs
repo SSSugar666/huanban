@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Runtime.InteropServices;
@@ -15,15 +16,15 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("换班 · 安装与状态")]
 [assembly: AssemblyProduct("换班")]
 [assembly: AssemblyVersion("0.6.0.0")]
-[assembly: AssemblyFileVersion("0.6.0.15")]
-[assembly: AssemblyInformationalVersion("0.6.0-preview.15")]
+[assembly: AssemblyFileVersion("0.6.0.17")]
+[assembly: AssemblyInformationalVersion("0.6.0-preview.17")]
 
 internal sealed class RuntimeSetup : Form {
-  const string Version="0.6.0-preview.15";
+  const string Version="0.6.0-preview.17";
   [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool CreateHardLink(string file,string existing,IntPtr reserved);
   static bool selfTesting,installOnly;
-  Label status=new Label(),heading=new Label(),explanation=new Label();
-  Button finish=new Button(),open=new Button(),repair=new Button(),toggle=new Button();
+  Label status=new Label(),heading=new Label(),explanation=new Label(),stateTitle=new Label();
+  Button finish=new QuietButton(),open=new QuietButton(),repair=new QuietButton(),toggle=new QuietButton(),dismiss=new QuietButton();
   ProgressBar progress=new ProgressBar();bool busy=true,featureEnabled;string installedRoot;
   sealed class InstallationState {
     public string root,version;public bool complete,enabled,startup,background;
@@ -48,15 +49,23 @@ internal sealed class RuntimeSetup : Form {
   }
   RuntimeSetup() {
     Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-    Text="换班 · 安装与状态";ClientSize=new Size(540,382);Font=new Font("Microsoft YaHei UI",9F);StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;BackColor=Color.White;
-    heading.Text="换班";heading.Font=new Font(Font.FontFamily,21F,FontStyle.Bold);heading.Location=new Point(24,20);heading.Size=new Size(490,44);Controls.Add(heading);
-    explanation.Text="Codex 账号切换\r\n安装一次，后台辅助程序随当前用户登录启动。";explanation.Location=new Point(26,76);explanation.Size=new Size(490,48);explanation.ForeColor=Color.DimGray;Controls.Add(explanation);
-    status.Location=new Point(26,143);status.Size=new Size(490,108);status.Text="正在检查安装状态…";Controls.Add(status);
-    progress.Location=new Point(26,263);progress.Size=new Size(488,5);progress.Style=ProgressBarStyle.Marquee;Controls.Add(progress);
-    open.Text="打开 ChatGPT";open.Location=new Point(26,326);open.Size=new Size(130,32);open.Visible=false;open.Click+=async delegate{await OpenInstalled();};Controls.Add(open);
-    repair.Text="修复安装";repair.Location=new Point(26,280);repair.Size=new Size(86,28);repair.Visible=false;repair.FlatStyle=FlatStyle.Flat;repair.FlatAppearance.BorderSize=0;repair.Click+=async delegate{await InstallVisible();};Controls.Add(repair);
-    toggle.Location=new Point(166,326);toggle.Size=new Size(138,32);toggle.Visible=false;toggle.Click+=async delegate{await ToggleFeature();};Controls.Add(toggle);
-    finish.Text="关闭窗口";finish.Location=new Point(414,326);finish.Size=new Size(100,32);finish.Enabled=false;finish.Click+=delegate{Close();};Controls.Add(finish);AcceptButton=finish;
+    Text="换班 · 安装与状态";AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);ClientSize=new Size(600,470);Font=new Font("Microsoft YaHei UI",10F);StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.None;MaximizeBox=false;BackColor=Color.FromArgb(253,253,251);ForeColor=Color.FromArgb(28,29,27);DoubleBuffered=true;
+    var mark=new PictureBox{Location=new Point(32,41),Size=new Size(56,56),SizeMode=PictureBoxSizeMode.Zoom,BackColor=Color.Transparent};
+    using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Brand.png"))if(stream!=null)using(var image=Image.FromStream(stream))mark.Image=new Bitmap(image);
+    Controls.Add(mark);
+    heading.Text="换班";heading.Font=new Font(Font.FontFamily,26F,FontStyle.Bold);heading.Location=new Point(104,31);heading.Size=new Size(340,48);Controls.Add(heading);
+    var subtitle=new Label{Text="Codex 账号切换",Location=new Point(107,84),Size=new Size(320,24),ForeColor=Color.FromArgb(91,94,88)};Controls.Add(subtitle);
+    dismiss.Text="×";dismiss.AccessibleName="关闭窗口";dismiss.Font=new Font("Segoe UI",15F);dismiss.Location=new Point(550,12);dismiss.Size=new Size(34,32);((QuietButton)dismiss).Bare=true;dismiss.Click+=delegate{Close();};Controls.Add(dismiss);
+    var card=new SoftPanel{Location=new Point(32,137),Size=new Size(536,181)};Controls.Add(card);
+    stateTitle.Text="正在准备";stateTitle.Font=new Font(Font.FontFamily,15F,FontStyle.Bold);stateTitle.Location=new Point(22,18);stateTitle.Size=new Size(490,32);stateTitle.BackColor=Color.Transparent;card.Controls.Add(stateTitle);
+    status.Location=new Point(23,63);status.Size=new Size(490,103);status.BackColor=Color.Transparent;status.Text="正在检查安装状态…";card.Controls.Add(status);
+    explanation.Text="安装一次，照常打开 Codex。";explanation.Location=new Point(34,335);explanation.Size=new Size(400,46);explanation.ForeColor=Color.FromArgb(91,94,88);explanation.Font=new Font(Font.FontFamily,9F);Controls.Add(explanation);
+    progress.Location=new Point(32,127);progress.Size=new Size(536,3);progress.Style=ProgressBarStyle.Marquee;Controls.Add(progress);
+    open.Text="打开 ChatGPT";open.Location=new Point(32,391);open.Size=new Size(192,44);((QuietButton)open).Primary=true;open.Visible=false;open.Click+=async delegate{await OpenInstalled();};Controls.Add(open);
+    repair.Text="修复安装";repair.Location=new Point(464,332);repair.Size=new Size(104,30);repair.Visible=false;((QuietButton)repair).Bare=true;repair.Font=new Font(Font.FontFamily,9F);repair.Click+=async delegate{await InstallVisible();};Controls.Add(repair);
+    toggle.Location=new Point(236,391);toggle.Size=new Size(160,44);toggle.Visible=false;toggle.Click+=async delegate{await ToggleFeature();};Controls.Add(toggle);
+    finish.Text="关闭窗口";finish.Location=new Point(408,391);finish.Size=new Size(160,44);finish.Enabled=false;finish.Click+=delegate{Close();};Controls.Add(finish);AcceptButton=finish;
+    Controls.Add(new Label{Text=Version,Location=new Point(34,446),Size=new Size(400,18),Font=new Font("Segoe UI",8F),ForeColor=Color.FromArgb(111,114,108)});
     if(!selfTesting)Shown+=async delegate {
       Activate();BringToFront();
       var state=await Task.Run(()=>ReadInstallation());
@@ -65,8 +74,39 @@ internal sealed class RuntimeSetup : Form {
     };
     FormClosing+=delegate(object s,FormClosingEventArgs e){if(busy){e.Cancel=true;status.Text="正在完成当前安全步骤，请稍候。";}};
   }
-  void Complete(string text){status.Text=text;busy=false;finish.Enabled=true;progress.Visible=false;open.Enabled=featureEnabled;repair.Enabled=true;toggle.Enabled=true;}
-  void BeginWork(string text){busy=true;finish.Enabled=false;open.Enabled=false;repair.Enabled=false;toggle.Enabled=false;progress.Visible=true;status.Text=text;}
+  [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr window,int attribute,ref int value,int size);
+  protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);try{int rounded=2;DwmSetWindowAttribute(Handle,33,ref rounded,4);}catch{}}
+  protected override CreateParams CreateParams{get{var value=base.CreateParams;value.ClassStyle|=0x20000;return value;}}
+  protected override void WndProc(ref Message message){
+    base.WndProc(ref message);
+    if(message.Msg==0x84&&message.Result==(IntPtr)1){long packed=message.LParam.ToInt64();var point=PointToClient(new Point((short)(packed&0xffff),(short)((packed>>16)&0xffff)));if(point.Y<120&&!dismiss.Bounds.Contains(point))message.Result=(IntPtr)2;}
+  }
+  static GraphicsPath Rounded(RectangleF box,float radius){
+    var path=new GraphicsPath();float d=radius*2;
+    path.AddArc(box.Left,box.Top,d,d,180,90);path.AddArc(box.Right-d,box.Top,d,d,270,90);path.AddArc(box.Right-d,box.Bottom-d,d,d,0,90);path.AddArc(box.Left,box.Bottom-d,d,d,90,90);path.CloseFigure();return path;
+  }
+  protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;using(var path=Rounded(new RectangleF(.5F,.5F,ClientSize.Width-1,ClientSize.Height-1),14))using(var pen=new Pen(Color.FromArgb(222,224,217)))e.Graphics.DrawPath(pen,path);}
+  sealed class SoftPanel:Panel{
+    public SoftPanel(){DoubleBuffered=true;BackColor=Color.FromArgb(244,245,240);}
+    protected override void OnPaintBackground(PaintEventArgs e){e.Graphics.Clear(Parent.BackColor);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;using(var path=Rounded(new RectangleF(.5F,.5F,Width-1,Height-1),14))using(var brush=new SolidBrush(BackColor))using(var pen=new Pen(Color.FromArgb(229,231,223))){e.Graphics.FillPath(brush,path);e.Graphics.DrawPath(pen,path);}}
+  }
+  sealed class QuietButton:Button{
+    public bool Primary,Bare;bool hover;
+    public QuietButton(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;UseVisualStyleBackColor=false;Cursor=Cursors.Hand;}
+    protected override void OnMouseEnter(EventArgs e){hover=true;Invalidate();base.OnMouseEnter(e);}
+    protected override void OnMouseLeave(EventArgs e){hover=false;Invalidate();base.OnMouseLeave(e);}
+    protected override void OnPaint(PaintEventArgs e){
+      e.Graphics.Clear(Parent==null?Color.White:Parent.BackColor);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
+      Color fill=Primary?(Enabled?(hover?Color.FromArgb(53,61,52):Color.FromArgb(31,40,32)):Color.FromArgb(222,225,219)):(hover&&Enabled?Color.FromArgb(236,239,231):Color.FromArgb(253,253,251));
+      using(var path=Rounded(new RectangleF(.5F,.5F,Width-1,Height-1),9)){
+        if(!Bare||hover){using(var brush=new SolidBrush(fill))e.Graphics.FillPath(brush,path);if(!Primary&&!Bare)using(var pen=new Pen(Color.FromArgb(216,220,211)))e.Graphics.DrawPath(pen,path);}
+        if(Focused&&ShowFocusCues)using(var pen=new Pen(Color.FromArgb(103,125,95),2))e.Graphics.DrawPath(pen,path);
+      }
+      TextRenderer.DrawText(e.Graphics,Text,Font,ClientRectangle,!Enabled?Color.FromArgb(137,143,132):Primary?Color.White:Color.FromArgb(39,44,36),TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
+    }
+  }
+  void Complete(string text){if(stateTitle.Text=="正在处理"||stateTitle.Text=="正在准备")stateTitle.Text=text.StartsWith("安装完成")?"安装完成":"操作结果";status.Text=text;busy=false;finish.Enabled=true;dismiss.Enabled=true;progress.Visible=false;open.Enabled=featureEnabled;repair.Enabled=true;toggle.Enabled=true;}
+  void BeginWork(string text){busy=true;finish.Enabled=false;dismiss.Enabled=false;open.Enabled=false;repair.Enabled=false;toggle.Enabled=false;progress.Visible=true;stateTitle.Text="正在处理";status.Text=text;}
   static string ComponentParent(){return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","CodexAccountMenuRuntime");}
   static InstallationState ReadInstallation(){
     var state=new InstallationState();
@@ -88,8 +128,8 @@ internal sealed class RuntimeSetup : Form {
     return state;
   }
   void ShowInstalled(InstallationState state){
-    installedRoot=state.root;featureEnabled=state.enabled;heading.Text=state.enabled?"换班已安装":"换班已停用";
-    explanation.Text=state.enabled?"关闭窗口，后台继续工作。\r\n“停用并退出”会停止助手，并取消登录启动。":"账号数据保留，ChatGPT 可以照常使用。\r\n点“启用换班”恢复功能和登录启动。";
+    installedRoot=state.root;featureEnabled=state.enabled;stateTitle.Text=state.enabled?"已安装":"已停用";
+    explanation.Text=state.enabled?"关闭窗口后，后台继续工作。\r\n停用会保留账号，并取消登录启动。":"账号数据已保留。\r\n启用后恢复后台助手和登录启动。";
     open.Visible=true;repair.Visible=true;toggle.Visible=true;toggle.Text=state.enabled?"停用并退出":"启用换班";
     Complete("版本："+state.version+"\r\n功能："+(state.enabled?"已启用":"未启用")+"    后台："+(state.background?"正在运行":"未检测到运行")+"\r\n登录启动："+(state.startup?"已登记":"未登记")+"\r\n"+(state.enabled?"账号菜单是否已接入，请在 ChatGPT 头像中查看。":"已加载的接入组件会随 ChatGPT 正常退出而释放。"));
   }
@@ -150,7 +190,7 @@ internal sealed class RuntimeSetup : Form {
     try{
       installedRoot=await Task.Run(()=>Install());installed=true;
       var state=await Task.Run(()=>ReadInstallation());ShowInstalled(state);
-      heading.Text="安装完成";status.Text="已安装 "+Version+"\r\n后台："+(state.background?"正在运行":"正在启动，稍后可再次打开查看")+"    登录启动："+(state.startup?"已登记":"未登记")+"\r\n点击“打开 ChatGPT”检查头像菜单。\r\n以后照常使用 ChatGPT；此文件用于安装、更新和查看状态。";
+      stateTitle.Text="安装完成";status.Text="已安装 "+Version+"\r\n后台："+(state.background?"正在运行":"正在启动，稍后可再次打开查看")+"    登录启动："+(state.startup?"已登记":"未登记")+"\r\n点击“打开 ChatGPT”检查头像菜单。\r\n以后照常使用 ChatGPT；此文件用于安装、更新和查看状态。";
     }catch(Exception error){try{WriteReport(SetupReport(),new{ok=false,installed=installed,version=Version,error=error.GetType().Name,code=error.HResult});}catch{}Complete((installed?"组件已安装，但状态检查未完成":"安装未完成")+"（错误码 "+(error.HResult&0xffff)+"）。\r\n可以关闭窗口，保留本地安装记录供排查。");}
   }
   async Task OpenInstalled(){
@@ -172,10 +212,10 @@ internal sealed class RuntimeSetup : Form {
         if(!form.Visible||form.busy||!form.finish.Enabled||!form.status.Text.StartsWith("安装完成"))throw new Exception("Completion feedback unavailable");
         using(var bitmap=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));bitmap.Save(Path.ChangeExtension(Path.GetFullPath(report),".png"));}
         form.ShowInstalled(new InstallationState{root=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(report)),"synthetic-install"),version=Version,complete=true,enabled=true,startup=true,background=true});Application.DoEvents();
-        if(form.busy||!form.finish.Enabled||!form.open.Visible||!form.repair.Visible||!form.toggle.Visible||form.toggle.Text!="停用并退出"||form.progress.Visible||form.heading.Text!="换班已安装"||!form.status.Text.Contains("正在运行")||!form.status.Text.Contains(Version))throw new Exception("Already installed feedback unavailable");
+        if(form.busy||!form.finish.Enabled||!form.open.Visible||!form.repair.Visible||!form.toggle.Visible||form.toggle.Text!="停用并退出"||form.progress.Visible||form.stateTitle.Text!="已安装"||!form.status.Text.Contains("正在运行")||!form.status.Text.Contains(Version))throw new Exception("Already installed feedback unavailable");
         using(var bitmap=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));bitmap.Save(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(report)),Path.GetFileNameWithoutExtension(report)+"-installed.png"));}
         form.ShowInstalled(new InstallationState{root=form.installedRoot,version=Version,complete=true,enabled=false,startup=false,background=false});Application.DoEvents();
-        if(!form.status.Text.Contains("未启用")||!form.status.Text.Contains("未检测到运行")||!form.status.Text.Contains("未登记")||form.heading.Text!="换班已停用"||form.toggle.Text!="启用换班"||form.open.Enabled)throw new Exception("Stopped or disabled state misreported");
+        if(!form.status.Text.Contains("未启用")||!form.status.Text.Contains("未检测到运行")||!form.status.Text.Contains("未登记")||form.stateTitle.Text!="已停用"||form.toggle.Text!="启用换班"||form.open.Enabled)throw new Exception("Stopped or disabled state misreported");
         string parent=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(report)),"synthetic-components"),watcher=Path.Combine(parent,Version,"bin","RuntimeWatcher.exe");
         if(StartupCommand(null,parent,watcher,false)!=null||StartupCommand("\""+watcher+"\"",parent,watcher,false)!=null||StartupCommand(null,parent,watcher,true)!="\""+watcher+"\"")throw new Exception("Startup toggle policy failed");
         bool unrelatedRejected=false;try{StartupCommand("\"C:\\unrelated\\other.exe\"",parent,watcher,false);}catch(IOException){unrelatedRejected=true;}

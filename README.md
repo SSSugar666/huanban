@@ -1,10 +1,10 @@
 # 换班 · ChatGPT 账号菜单
 
-<img src="assets/huanban.svg" width="80" height="80" alt="换班：交叠的代码窗口" />
+<img src="assets/huanban.png" width="80" height="80" alt="换班：一只值班，一只犯困" />
 
-桌面入口统一为「换班」，黑白交叠代码窗口图标；安装包为「换班安装.exe」。安装器会迁移本项目拥有的旧快捷方式，其他快捷方式不变。代码标记体现 Codex 用途，此图标为本项目自有设计。
+桌面入口统一为「换班」，一只值班、一只犯困的双搭子图标；安装包为「换班安装.exe」。安装器会迁移本项目拥有的旧快捷方式，其他快捷方式不变。角色上的代码标记体现 Codex 用途，素材与格式转换说明见 assets/README.md。
 
-当前版本：0.6.0-preview.15。Windows x64 官方商店版 ChatGPT（包含 Codex/工作功能）的社区账号菜单接入程序，MIT 开源。
+当前版本：0.6.0-preview.17。Windows x64 官方商店版 ChatGPT（包含 Codex/工作功能）的社区账号菜单接入程序，MIT 开源。
 
 **目前仅提供 Windows x64 预览版，没有 Mac 安装包。** Apple Silicon、Intel Mac 和 Windows ARM64 均尚未适配验证。现有 EXE 和 Windows 加密账号文件不能直接搬到 Mac 使用。跨平台交付目标、支持矩阵和真实机器验收要求见 [兼容性与开箱即用标准](docs/COMPATIBILITY.md)。
 
