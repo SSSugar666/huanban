@@ -107,6 +107,10 @@ class CdpConnection extends EventEmitter {
   }
 }
 function verifyListener(port, pid, appExe, created) {
+  if(process.platform==='darwin'){
+    if(!Number.isInteger(port)||port<1024||port>65535||!Number.isInteger(pid)||pid<=0||typeof created!=='string')return Promise.reject(Error('INVALID_GUI_IDENTITY'));
+    return require('./macos-process.cjs').host('verify-listener',{port,pid,appExe,created});
+  }
   // Bound values are numeric; no user-supplied source text is interpolated into
   // PowerShell. The expected executable arrives through stdin as JSON.
   return new Promise((resolve, reject) => {
