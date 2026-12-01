@@ -8,5 +8,6 @@ xcrun clang -target "$target" -O2 -c install/macos/ProcessIdentity.c -o bin/Proc
 xcrun clang -target "$target" -O2 install/macos/RuntimeLock.c -o bin/RuntimeLock
 xcrun swiftc -target "$target" -O -framework AppKit install/macos/RuntimeHost.swift bin/ProcessIdentity.o -o bin/RuntimeHost
 xcrun swiftc -target "$target" -O install/macos/RuntimeShim.swift bin/ProcessIdentity.o -o bin/RuntimeShim
+bin/RuntimeShim --owner-self-test
 xcrun swiftc -target "$target" -O -framework Security install/macos/VaultCrypt.swift -o bin/VaultCrypt
 bin/VaultCrypt --self-test
