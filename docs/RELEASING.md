@@ -2,7 +2,7 @@
 
 ## 平台
 
-平台声明以 `release/platforms.json` 为准。当前仅 Windows x64 可生成预览包。macOS、Windows ARM64 和 Linux 没有可用实现，不发布占位包，不将 EXE 改名或重新压缩为其他平台版本。
+平台声明以 `release/platforms.json` 为准。发布目标仅包括 Windows x64、macOS Apple Silicon 与 macOS Intel。当前仅 Windows x64 可生成预览包；Mac 尚无完整桌面安装版。Windows ARM64 与 Linux 不纳入发布计划。不发布占位包，不将 EXE 改名或重新压缩为其他平台版本。
 
 新增平台须实现原版发现、凭证保护、后台生命周期、窗口接入、安装与卸载，并完成对应系统验证。Apple Silicon 与 Intel Mac 分别记录结果；Windows 检查不能代替 macOS 验收。
 

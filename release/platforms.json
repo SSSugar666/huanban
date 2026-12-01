@@ -8,10 +8,6 @@
       "extension": ".exe",
       "machine": 34404
     },
-    "windows-arm64": {
-      "status": "unimplemented",
-      "extension": null
-    },
     "macos-arm64": {
       "status": "in-development",
       "extension": null,
@@ -21,10 +17,6 @@
       "status": "in-development",
       "extension": null,
       "stage": "platform-core"
-    },
-    "linux-x64": {
-      "status": "unimplemented",
-      "extension": null
     }
   }
 }

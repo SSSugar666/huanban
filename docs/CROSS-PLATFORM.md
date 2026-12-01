@@ -1,6 +1,8 @@
 # 跨平台适配
 
-顺序：macOS Apple Silicon 与 Intel → Windows ARM64 → Linux。当前可安装发布版仍为 Windows x64；本文记录开发进度，不代表其他平台已可用。
+适配范围为 Windows x64、macOS Apple Silicon（M 系列，ARM64）和 macOS Intel（x64）。优先完成 Mac M 系列，再补齐 Intel 验证。Windows ARM64 与 Linux 不纳入适配计划。
+
+当前可安装发布版仍为 Windows x64；本文记录开发进度，不代表 Mac 已可用。
 
 ## macOS 第一阶段
 
@@ -31,11 +33,3 @@ node tools/platform-doctor.mjs
 5. 完成 Developer ID 签名、公证和两种架构的安装包验证，再开放下载。
 
 Keychain 访问可能触发系统授权，辅助程序升级后的访问策略须随签名身份一起验收。Windows 账号文件不能直接迁移，Mac 初次使用需官方登录。当前尚无跨设备凭证同步。
-
-## Windows ARM64
-
-核对 ARM64 原版包、Node 运行时、原生辅助程序和进程检查边界；在真实 ARM64 系统完成任务切换、登录启动及卸载验证。通过前不发布 ARM64 安装包。
-
-## Linux
-
-先确认可用原版桌面客户端及接入接口，再实现系统凭证库、桌面启动和卸载。普通单元测试能在 Linux 运行，不代表 Linux 桌面版已实现。

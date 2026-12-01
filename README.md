@@ -29,8 +29,6 @@
 | :--- | :--- | :--- |
 | Windows x64 | 预览版 | 已发布 |
 | macOS · M 系列 / Intel | 开发中 | 尚未发布 |
-| Windows ARM64 | 计划适配 | 尚未发布 |
-| Linux | 计划适配 | 尚未发布 |
 
 Mac 已加入凭证存储、路径、登录打开和应用发现等基础模块，尚未完成原版桌面接入与安装器。详细进度见[跨平台适配](docs/CROSS-PLATFORM.md)，原版版本要求见[兼容性说明](docs/COMPATIBILITY.md)。
 
@@ -73,7 +71,7 @@ powershell -ExecutionPolicy Bypass -File install/Build-Runtime-Package.ps1
 | :--- | :--- |
 | [使用指南](docs/INSTALL.md) | 安装、切号、启停、卸载与常见问题 |
 | [兼容性说明](docs/COMPATIBILITY.md) | 已验证版本、支持范围与验收要求 |
-| [跨平台适配](docs/CROSS-PLATFORM.md) | Mac、Windows ARM64、Linux 的开发进度 |
+| [跨平台适配](docs/CROSS-PLATFORM.md) | Mac 双架构的开发进度 |
 | [架构说明](docs/ARCHITECTURE.md) | 接入方式、账号事务与凭证生命周期 |
 | [参与开发](CONTRIBUTING.md) | 开发准备、检查与提交要求 |
 | [发布规范](docs/RELEASING.md) | 平台声明、版本包、校验与发布流程 |
