@@ -16,7 +16,7 @@ const data = path.join(process.env.LOCALAPPDATA, 'CodexAccountMenu');
 const sessions = path.join(data, 'RuntimeSessions');
 const activeFile = path.join(sessions, 'active.json');
 const settingsFile=path.join(data,'integration.json');
-const runtimeVersion = '0.6.0-preview.14';
+const runtimeVersion = '0.6.0-preview.19';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function nativeHost(action,input,fallback){
   const exe=path.join(base,'bin','RuntimeHost.exe');
@@ -179,7 +179,7 @@ async function existing(info,{allowOlder=false,autoTarget=null}={}) {
     return false;
   }
 }
-async function launch({ probe = false, auto = null } = {}) {
+async function launch({ probe = false, auto = null, reload = false } = {}) {
   const started=Date.now(),timings=[];let timingFile;
   const mark=phase=>{timings.push({phase,elapsedMs:Date.now()-started});if(timingFile)try{atomic(timingFile,JSON.stringify({version:runtimeVersion,probe,automatic:!!auto,timings}));}catch{}};
   const info = await packageInfo();
@@ -189,6 +189,10 @@ async function launch({ probe = false, auto = null } = {}) {
     if(!auto)await normalOpen(info);
     return { ok: true, mode: 'feature-disabled-original-opened' };
   }
+  // Restoring an already verified managed window does not start a new engine.
+  // Do this before cold-start compatibility probes and directory preparation.
+  if (!probe && !auto && !reload && (await existing(info,{allowOlder:true})))
+    return { ok: true, mode: 'existing-managed-original-opened' };
   if(auto){
     if(await existing(info,{allowOlder:true,autoTarget:auto}))return{ok:true,mode:'auto-existing-managed-original-opened'};
     mark('previous_session_checked');
@@ -211,8 +215,6 @@ async function launch({ probe = false, auto = null } = {}) {
   fs.mkdirSync(sessions, { recursive: true });
   noLinks(sessions);
   await grantPrivate(sessions,info.sid);
-  if (!probe && !auto && (await existing(info,{allowOlder:true})))
-    return { ok: true, mode: 'existing-managed-original-opened' };
   const stage = path.join(sessions, 'session-' + crypto.randomUUID());
   fs.mkdirSync(stage);
   const planFile = path.join(stage, 'runtime-plan.json');
@@ -359,7 +361,7 @@ module.exports = { packageInfo, launch, powershell, confirmVisiblePage };
 if (require.main === module) {
   const args=process.argv.slice(2),automatic=args[0]==='--auto';
   const auto=automatic?{pid:Number(args[1]),ticks:args[2]}:null;
-  (automatic&&(args.length!==3||!autoStart.validTarget(auto))?Promise.reject(Error('INVALID_AUTO_TARGET')):args.includes('--uninstall')?require('./uninstall.cjs').uninstall():launch({ probe: args.includes('--probe'),auto }))
+  (automatic&&(args.length!==3||!autoStart.validTarget(auto))?Promise.reject(Error('INVALID_AUTO_TARGET')):args.includes('--uninstall')?require('./uninstall.cjs').uninstall():launch({ probe: args.includes('--probe'),auto,reload:args.includes('--reload') }))
     .then((result) => process.stdout.write(JSON.stringify(result) + '\n'))
     .catch((error) => {
       process.stdout.write(JSON.stringify({ ok: false, code: error.message }) + '\n');

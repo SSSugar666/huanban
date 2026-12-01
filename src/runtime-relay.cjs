@@ -30,6 +30,7 @@ class RuntimeRelay extends EventEmitter {
     this.refresh = refresh;
     this.admit = admit;
     this.pending = new Map();
+    this.turns = new Map();
     this.prefix = 'cam-' + crypto.randomBytes(16).toString('hex') + '-';
     this.next = 0;
     this.owned = false;
@@ -47,11 +48,22 @@ class RuntimeRelay extends EventEmitter {
             )
           )
             await this.admit();
+          if (message?.method === 'turn/start' && typeof message.params?.threadId === 'string')
+            this.turns.delete(message.params.threadId);
           await this.write(raw);
         })
         .catch(() => this.emit('fault', 'INPUT_UNAVAILABLE'));
     });
     lines(child.stdout, (raw, message) => {
+      const threadId = message?.params?.threadId, turnId = message?.params?.turn?.id;
+      if (message?.method === 'turn/started' && typeof threadId === 'string' && typeof turnId === 'string') {
+        if (!this.turns.has(threadId)) this.turns.set(threadId, new Set());
+        this.turns.get(threadId).add(turnId);
+        if (this.turns.size > 1000) this.turns.delete(this.turns.keys().next().value);
+      }
+      if (message?.method === 'turn/completed' && typeof threadId === 'string' && typeof turnId === 'string')
+        this.turns.get(threadId)?.delete(turnId);
+      if (message?.method === 'thread/closed' && typeof threadId === 'string') this.turns.delete(threadId);
       if (message && message.id === initializeId && !message.method && message.result) {
         this.ready = true;
         setImmediate(() => this.emit('ready'));
@@ -119,6 +131,7 @@ class RuntimeRelay extends EventEmitter {
         request.reject(Error('RPC_CLOSED'));
       }
       this.pending.clear();
+      this.turns.clear();
       this.emit('closed');
     };
     child.once('exit',end);

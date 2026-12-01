@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0-preview.19
+
+- Let manual account selection interrupt running old-account turns instead of requiring natural task completion. Confirm interruption, release old subscriptions, and verify the new identity before marking selection. Automatic restore never interrupts tasks.
+- Track native turn notifications to avoid fetching message history during normal interruption; use the native thread read when tracking is unavailable. Stale busy flags without a running turn no longer block manual selection.
+- Open an existing managed window directly from the status page. Keep cold-start compatibility probes out of the existing-window restore path.
+- Add isolated tests for interruption failures, delayed completion, stale flags and native turn lifecycle. Keep task data and original app files intact.
+
 ## 0.6.0-preview.18
 
 - Make the 换班 desktop shortcut open an installed status page directly. Previously it only activated the original app, so clicking while that app was already open produced no obvious feedback.

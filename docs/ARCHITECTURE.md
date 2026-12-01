@@ -74,8 +74,9 @@ the copied executable's vendor signature; the original executable is unchanged.
 2. Resolve the explicitly selected saved account; refresh through its isolated
    native helper only when needed. Refresh material never enters the renderer.
 3. Pause new turn/start/resume/fork admissions on the attached local connection.
-4. Enumerate loaded native threads. Any active, error or unknown status stops the
-   operation. Unsubscribe idle threads, then confirm the loaded set is empty.
+4. Enumerate loaded native threads. Manual selection interrupts active turns and
+   confirms that they stopped; automatic startup restore leaves active tasks alone.
+   Unsubscribe old threads, then confirm the loaded set is empty.
 5. Durably mark the switch outcome uncertain before dispatching external login.
 6. Request native external login and read back the actual engine token identity.
 7. Commit the selected account only after user and workspace identity match.

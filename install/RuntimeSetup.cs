@@ -16,11 +16,11 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("换班 · 安装与状态")]
 [assembly: AssemblyProduct("换班")]
 [assembly: AssemblyVersion("0.6.0.0")]
-[assembly: AssemblyFileVersion("0.6.0.18")]
-[assembly: AssemblyInformationalVersion("0.6.0-preview.18")]
+[assembly: AssemblyFileVersion("0.6.0.19")]
+[assembly: AssemblyInformationalVersion("0.6.0-preview.19")]
 
 internal sealed class RuntimeSetup : Form {
-  const string Version="0.6.0-preview.18";
+  const string Version="0.6.0-preview.19";
 #if CONTROL
   static readonly bool ControlBuild=true;
 #else
@@ -36,6 +36,10 @@ internal sealed class RuntimeSetup : Form {
   }
   [STAThread] static int Main(string[] args) {
     Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+    if(ControlBuild&&args.Length==2&&args[0]=="--open-existing-report"){
+      var watch=Stopwatch.StartNew();int code=RestoreExisting(AppDomain.CurrentDomain.BaseDirectory);
+      WriteReport(args[1],new{code=code,elapsedMs=watch.ElapsedMilliseconds,existingOnly=true,originalRestarted=false});return code==0||code==4?0:1;
+    }
     if(ControlBuild&&args.Length==0){
       using(var mutex=new Mutex(false,"Local\\HuanbanStatus-"+Version)){
         if(!mutex.WaitOne(0)){RestoreStatusWindow();return 0;}
@@ -227,11 +231,33 @@ internal sealed class RuntimeSetup : Form {
   }
   async Task OpenInstalled(){
     if(String.IsNullOrEmpty(installedRoot))return;
-    BeginWork("组件已安装，正在检查并打开 ChatGPT…\r\n已有任务或原版拒绝正常退出时，将停止接入。");
+    BeginWork("正在打开 ChatGPT…");
     try{
+      var current=await Task.Run(()=>ReadInstallation());
+      if(!current.complete){ShowMissingInstallation();return;}
+      installedRoot=current.root;
+      int restored=await Task.Run(()=>RestoreExisting(installedRoot));
+      if(restored==0||restored==4){stateTitle.Text="已打开";Complete(restored==0?"ChatGPT 窗口已打开。\r\n请在头像菜单中添加或切换账号。":"ChatGPT 窗口已显示。\r\n若仍在后台，请点击任务栏中的原版图标。");return;}
+      if(restored==-1||restored==5||restored==6){Complete("原版窗口暂时未能恢复。\r\n已保留当前会话，请稍后重试。");return;}
+      status.Text="正在启动原版并接入账号菜单…\r\n首次启动可能需要正常重开一次。";
       int? code=await Task.Run<int?>(()=>{using(var p=Process.Start(new ProcessStartInfo(Path.Combine(installedRoot,"CodexAccountMenu.exe")){UseShellExecute=false,CreateNoWindow=true})){return p.WaitForExit(120000)?(int?)p.ExitCode:null;}});
       Complete(!code.HasValue?"组件已安装；打开请求仍在后台处理。\r\n请查看 ChatGPT 或启动提示，不用反复点击。":code.Value==0?"ChatGPT 打开流程已完成。\r\n请点击左下角头像查看账号；安装状态和菜单接入是两项检查。":code.Value==75?"组件已安装；另一个打开请求正在处理。\r\n请稍候，不用重新安装。":"组件已安装，但这次打开未完成。\r\n请查看启动提示，无需反复安装。");
     }catch{Complete("组件已安装，但打开请求未能发出。\r\n可以关闭窗口后重试，或查看本地启动记录。");}
+  }
+  [DllImport("user32.dll")]static extern bool AllowSetForegroundWindow(int process);
+  static int RestoreExisting(string root){
+    try{
+      string sessions=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CodexAccountMenu","RuntimeSessions"),activeFile=Path.Combine(sessions,"active.json");
+      if(!File.Exists(activeFile))return 2;NoLinks(activeFile);
+      var active=new JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(File.ReadAllText(activeFile));
+      string plan=Path.GetFullPath((string)active["plan"]);
+      if(!String.Equals(Path.GetDirectoryName(Path.GetDirectoryName(plan)),sessions,StringComparison.OrdinalIgnoreCase)||Path.GetFileName(plan)!="runtime-plan.json"||!Path.GetFileName(Path.GetDirectoryName(plan)).StartsWith("session-",StringComparison.Ordinal))return 2;
+      NoLinks(plan);string helper=Path.Combine(root,"bin","RuntimeWindow.exe");NoLinks(helper);
+      using(var p=Process.Start(new ProcessStartInfo(helper,"\""+plan+"\""){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root})){
+        AllowSetForegroundWindow(p.Id);
+        return p.WaitForExit(2500)?p.ExitCode:-1;
+      }
+    }catch{return 2;}
   }
   static string SetupReport(){return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CodexAccountMenu","runtime-setup-result.json");}
   static int FeedbackSelfTest(string report){

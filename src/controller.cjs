@@ -1,15 +1,16 @@
 'use strict';
 const { identity, external } = require('./vault.cjs');
 class AccountController {
-  constructor({ vault, rpc, authorize = async () => {}, pause = (ms) => new Promise(resolve => setTimeout(resolve, ms)) }) {
+  constructor({ vault, rpc, runningTurns, authorize = async () => {}, pause = (ms) => new Promise(resolve => setTimeout(resolve, ms)) }) {
     this.vault = vault;
     this.rpc = rpc;
+    this.runningTurns = runningTurns;
     this.authorize = authorize;
     this.pause = pause;
     this.busy = false;
     this.lastOutcome = null;
   }
-  async idleThreads() {
+  async loadedThreads() {
     const ids = [];
     let cursor = null;
     do {
@@ -19,17 +20,55 @@ class AccountController {
       cursor = page.nextCursor ?? null;
       if (ids.length > 500) throw Error('BUSY_UNKNOWN');
     } while (cursor);
+    return [...new Set(ids)];
+  }
+  async activeTurns(threadId) {
+    const tracked = this.runningTurns?.(threadId);
+    if (Array.isArray(tracked)) {
+      if (tracked.some(id => typeof id !== 'string' || !id)) throw Error('BUSY_UNKNOWN');
+      return [...new Set(tracked)];
+    }
+    const result = await this.rpc('thread/read', { threadId, includeTurns: true }, 4000);
+    if (!Array.isArray(result.thread?.turns)) throw Error('BUSY_UNKNOWN');
+    const active = result.thread.turns.filter(turn => turn.status === 'inProgress');
+    if (active.some(turn => typeof turn.id !== 'string' || !turn.id)) throw Error('BUSY_UNKNOWN');
+    return active.map(turn => turn.id);
+  }
+  async interruptThread(threadId) {
+    const turns = await this.activeTurns(threadId);
+    // A stale active flag without a running turn must not trap manual switching.
+    for (const turnId of turns) {
+      await this.authorize();
+      try { await this.rpc('turn/interrupt', { threadId, turnId }, 4000); }
+      catch (error) {
+        if ((await this.activeTurns(threadId)).includes(turnId)) throw Error('TURN_INTERRUPT_FAILED');
+      }
+    }
+    if (!turns.length) return;
+    const deadline = Date.now() + 2500;
+    for (let attempt = 0; attempt <= 20; attempt++) {
+      if (!(await this.activeTurns(threadId)).length) return;
+      if (attempt === 20 || Date.now() >= deadline) throw Error('TURN_INTERRUPT_PENDING');
+      await this.pause(100);
+    }
+  }
+  async idleThreads({ interrupt = false } = {}) {
     const loaded = [];
-    for (const threadId of ids) {
+    for (const threadId of await this.loadedThreads()) {
       const r = await this.rpc('thread/read', { threadId, includeTurns: false });
-      if (!['idle', 'notLoaded'].includes(r.thread?.status?.type)) throw Error('TASK_RUNNING');
-      if (r.thread.status.type === 'idle') loaded.push(threadId);
+      const status = r.thread?.status?.type;
+      if (status === 'notLoaded') continue;
+      if (status !== 'idle') {
+        if (!interrupt) throw Error('TASK_RUNNING');
+        await this.interruptThread(threadId);
+      }
+      loaded.push(threadId);
     }
     return loaded;
   }
   async waitForUnload() {
     for (let attempt = 0; attempt <= 15; attempt++) {
-      if (!(await this.idleThreads()).length) return;
+      if (!(await this.loadedThreads()).length) return;
       if (attempt === 15) throw Error('THREADS_STILL_LOADED');
       await this.pause(200);
     }
@@ -77,10 +116,10 @@ class AccountController {
           await this.verify(entry);
           return { confirmed: true, id };
         }
-        const loaded = await this.idleThreads();
+        const loaded = await this.idleThreads({ interrupt: !restore });
         await this.authorize();
-        // Clear idle native subscriptions so an old websocket cannot keep billing
-        // the departing account. Never send an interrupt, a prompt or logout.
+        // Manual selection stops the departing account's running turns first.
+        // Startup restore never interrupts. No prompt or logout is dispatched.
         for (const threadId of loaded) await this.rpc('thread/unsubscribe', { threadId });
         await this.waitForUnload();
         await this.authorize();

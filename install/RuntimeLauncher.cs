@@ -14,13 +14,13 @@ internal static class RuntimeLauncher {
     string root=AppDomain.CurrentDomain.BaseDirectory;
     int targetPid;long targetTicks;
     bool automatic=args.Length==3&&args[0]=="--auto"&&Int32.TryParse(args[1],out targetPid)&&targetPid>0&&Int64.TryParse(args[2],out targetTicks)&&targetTicks>0;
-    if(!automatic&&(args.Length>1||(args.Length==1&&args[0]!="--uninstall")))return 2;
+    if(!automatic&&(args.Length>1||(args.Length==1&&args[0]!="--uninstall"&&args[0]!="--reload")))return 2;
     try {
       using(var mutex=new System.Threading.Mutex(false,"Local\\CodexAccountMenuRuntimeLaunch")) {
         // Contention is not a completed attachment attempt.
         if(!mutex.WaitOne(0))return 75;
         try {
-          string operation=automatic?" --auto "+args[1]+" "+args[2]:args.Length==1?" --uninstall":"";
+          string operation=automatic?" --auto "+args[1]+" "+args[2]:args.Length==1?" "+args[0]:"";
           var info=new ProcessStartInfo(Path.Combine(root,"runtime","node.exe"),"\""+Path.Combine(root,"src","runtime-launch.cjs")+"\""+operation){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
           info.EnvironmentVariables.Remove("NODE_OPTIONS");info.EnvironmentVariables.Remove("NODE_PATH");
           using(var p=Process.Start(info)) {

@@ -33,6 +33,7 @@ function fixture() {
     loaded = ['thread-a'],
     status = 'idle';
   const calls = [];
+  const requests = [];
   const vault = {
     read: async () => structuredClone(stored),
     save: async (v) => {
@@ -47,11 +48,15 @@ function fixture() {
   };
   const rpc = async (method, p) => {
     calls.push(method);
+    requests.push({ method, params: p });
     switch (method) {
       case 'thread/loaded/list':
         return { data: [...loaded] };
       case 'thread/read':
-        return { thread: { status: { type: status } } };
+        return { thread: { status: { type: status }, ...(p.includeTurns ? { turns: [{ id: 'turn-a', status: status === 'active' ? 'inProgress' : 'completed', items: [] }] } : {}) } };
+      case 'turn/interrupt':
+        status = 'idle';
+        return {};
       case 'thread/unsubscribe':
         loaded = loaded.filter((id) => id !== p.threadId);
         return { status: 'unsubscribed' };
@@ -67,11 +72,13 @@ function fixture() {
   return {
     controller: new AccountController({ vault, rpc }),
     calls,
+    requests,
     vault,
     rpc,
     get state() {
       return stored;
     },
+    get status() { return status; },
     setStatus: (v) => (status = v),
     setCurrent: (v) => (current = v),
   };
@@ -101,14 +108,63 @@ test('startup restore still authenticates a different selected identity and stop
   await assert.rejects(unknown.controller.switch('a',{restore:true}),/offline/);
   assert.ok(!unknown.calls.includes('account/login/start'));
 });
-test('running or unrecognized task status blocks login and keeps original account', async () => {
+test('manual switch interrupts active work before unloading and changing account', async () => {
+  const f = fixture();f.setStatus('active');
+  assert.equal((await f.controller.switch('b')).confirmed, true);
+  assert.deepEqual(f.requests.find(r => r.method === 'turn/interrupt').params, { threadId: 'thread-a', turnId: 'turn-a' });
+  assert.ok(f.calls.indexOf('turn/interrupt') < f.calls.indexOf('thread/unsubscribe'));
+  assert.ok(f.calls.indexOf('thread/unsubscribe') < f.calls.indexOf('account/login/start'));
+  assert.equal(f.state.activeId, 'b');
+});
+
+test('a stale active or error flag without a running turn does not trap manual selection', async () => {
+  for (const status of ['active', 'systemError', 'new-status']) {
+    const f = fixture();f.setStatus(status);
+    f.controller.runningTurns = () => [];
+    assert.equal((await f.controller.switch('b')).confirmed, true);
+    assert.ok(!f.calls.includes('turn/interrupt'));
+  }
+});
+
+test('live turn notifications avoid loading conversation history while interrupting', async () => {
+  const f=fixture();f.setStatus('active');
+  f.controller.runningTurns=()=>f.status==='active'?['turn-a']:[];
+  assert.equal((await f.controller.switch('b')).confirmed,true);
+  assert.ok(f.requests.filter(r=>r.method==='thread/read').every(r=>r.params.includeTurns===false));
+});
+
+test('automatic restore never interrupts running tasks', async () => {
   for (const status of ['active', 'systemError', 'new-status']) {
     const f = fixture();
     f.setStatus(status);
-    await assert.rejects(f.controller.switch('b'), /TASK_RUNNING/);
+    await assert.rejects(f.controller.switch('b', {restore:true}), /TASK_RUNNING/);
     assert.equal(f.state.activeId, 'a');
+    assert.ok(!f.calls.includes('turn/interrupt'));
     assert.ok(!f.calls.includes('account/login/start'));
   }
+});
+
+test('failed interruption does not change identity or mark the outcome uncertain', async () => {
+  const f=fixture();f.setStatus('active');
+  f.controller.rpc=async(m,p)=>{if(m==='turn/interrupt')throw Error('offline');return f.rpc(m,p)};
+  await assert.rejects(f.controller.switch('b'),/TURN_INTERRUPT_FAILED/);
+  assert.equal(f.state.activeId,'a');assert.equal(f.state.uncertain,false);
+  assert.ok(!f.calls.includes('account/login/start'));
+});
+
+test('an interrupted task whose acknowledgement is lost can still finish switching', async () => {
+  const f=fixture();f.setStatus('active');
+  f.controller.rpc=async(m,p)=>{const result=await f.rpc(m,p);if(m==='turn/interrupt')throw Error('lost reply');return result};
+  assert.equal((await f.controller.switch('b')).confirmed,true);
+  assert.equal(f.calls.filter(m=>m==='turn/interrupt').length,1);
+});
+
+test('interruption acknowledgement is bounded rather than waiting for task completion forever', async () => {
+  const f=fixture();f.setStatus('active');let pauses=0;
+  f.controller.pause=async()=>{pauses++};
+  f.controller.rpc=async(m,p)=>m==='turn/interrupt'?{}:f.rpc(m,p);
+  await assert.rejects(f.controller.switch('b'),/TURN_INTERRUPT_PENDING/);
+  assert.equal(pauses,20);assert.ok(!f.calls.includes('account/login/start'));
 });
 test('unchanged public snapshots do not decrypt credentials on each menu opening',async()=>{
   const f=fixture();let revision='1',reads=0;const read=f.vault.read;

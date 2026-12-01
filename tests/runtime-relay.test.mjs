@@ -42,6 +42,20 @@ function fixture(options = {}) {
     close: () => child.emit('close'),
   };
 }
+
+test('live turn tracking handles completion, new-start races and closed threads',async()=>{
+  const f=fixture();
+  const notice=(method,id)=>f.child.stdout.write(JSON.stringify({method,params:{threadId:'thread-a',turn:{id}}})+'\n');
+  try{
+    notice('turn/started','old');assert.deepEqual([...f.relay.turns.get('thread-a')],['old']);
+    f.input.write('{"id":2,"method":"turn/start","params":{"threadId":"thread-a"}}\n');await tick();
+    assert.equal(f.relay.turns.has('thread-a'),false);
+    notice('turn/started','new');notice('turn/completed','old');
+    assert.deepEqual([...f.relay.turns.get('thread-a')],['new']);
+    notice('turn/completed','new');assert.equal(f.relay.turns.get('thread-a').size,0);
+    notice('thread/closed','new');assert.equal(f.relay.turns.has('thread-a'),false);
+  }finally{f.close();}
+});
 test('ordinary fragmented JSONL is preserved; correlated private replies stay private', async () => {
   const f = fixture();
   try {

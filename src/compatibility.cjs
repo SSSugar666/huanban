@@ -27,7 +27,7 @@ async function checkCompatibility(engine,parent,{createRpc=(home)=>new NativeRpc
       for(const key of ['OPENAI_API_KEY','CODEX_API_KEY','CODEX_ACCESS_TOKEN','CODEX_CLI_PATH','CAM_RUNTIME_PLAN'])delete env[key];
       await new Promise((resolve,reject)=>execFile(engine,['app-server','generate-json-schema','--experimental','--out',output],{env,windowsHide:true,timeout:15000,maxBuffer:1024*1024},error=>error?reject(error):resolve()));
       const schema=JSON.stringify(JSON.parse(fs.readFileSync(path.join(output,'ClientRequest.json'),'utf8')));
-      for(const method of ['account/read','account/rateLimits/read','account/login/start','thread/loaded/list','thread/read','thread/unsubscribe'])if(!schema.includes(JSON.stringify(method)))throw Error('CONTRACT');
+      for(const method of ['account/read','account/rateLimits/read','account/login/start','thread/loaded/list','thread/read','thread/unsubscribe','turn/interrupt'])if(!schema.includes(JSON.stringify(method)))throw Error('CONTRACT');
       if(fs.existsSync(path.join(home,'auth.json')))throw Error('UNEXPECTED_PERSISTENCE');
       return{ok:true,isolated:true,externalTokens:true};
     }finally{await rpc.close();}

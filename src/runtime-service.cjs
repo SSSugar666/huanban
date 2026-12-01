@@ -35,7 +35,8 @@ class RuntimeService extends EventEmitter {
     this.originalReady=null;
     this.controller = new AccountController({
       vault,
-      rpc: (method, params) => relay.request(method, params),
+      rpc: (method, params, timeout) => relay.request(method, params, timeout),
+      runningTurns: threadId => relay.turns?.has(threadId) ? [...relay.turns.get(threadId)] : null,
       authorize: () => {
         if (this.switchAuthorization && this.gate.enabled && this.gate.known) return;
         return this.gate.requireEnabled();

@@ -8,6 +8,8 @@ const { EventEmitter } = require('node:events');
 const messages = {
   TASK_RUNNING: '请等所有任务完成后再切换账号。',
   BUSY_UNKNOWN: '暂时无法确认任务状态，未切换账号。',
+  TURN_INTERRUPT_FAILED: '旧任务未能停止，请重试切换。',
+  TURN_INTERRUPT_PENDING: '已请求停止旧任务，尚未确认结束，请再点一次账号。',
   SWITCH_BUSY: '正在处理账号，请稍候。',
   LOGIN_PENDING: '请先完成或取消正在添加的账号。',
   PLUGIN_DISABLED: '账号菜单插件已停用或暂时无法核实。',
