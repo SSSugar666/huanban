@@ -23,11 +23,13 @@ jobs:
       - name: Check Mac installation and removal
         run: node tools/smoke-macos-install.mjs
       - name: Probe official Mac application
+        if: ${{ !cancelled() }}
         run: bash install/macos/probe-original.sh
       - run: npm test
         env:
           HUANBAN_MAC_KEYCHAIN_TESTS: '1'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
         with:
           name: Huanban-development-${{ matrix.os }}
           path: |

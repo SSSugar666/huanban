@@ -11,7 +11,10 @@ const data=path.join(os.homedir(),'Library','Application Support','Huanban');
 // Never overwrite an existing installation or account directory, even in CI.
 if(fs.existsSync(installed)||fs.existsSync(data))throw Error('CLEAN_CI_HOME_REQUIRED');
 const resources=path.join(bundle,'Contents','Resources');
-const run=action=>JSON.parse(execFileSync(path.join(resources,'runtime/node'),[path.join(resources,'src/macos-lifecycle.cjs'),action],{encoding:'utf8',timeout:30000}));
+const run=action=>{
+  try{return JSON.parse(execFileSync(path.join(resources,'runtime/node'),[path.join(resources,'src/macos-lifecycle.cjs'),action],{encoding:'utf8',timeout:30000}))}
+  catch(error){console.error(String(error.stderr||''));throw error}
+};
 try{
   assert.equal(run('--status').installed,false);
   for(let i=0;i<2;i++){

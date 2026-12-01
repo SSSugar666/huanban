@@ -30,7 +30,11 @@ function settings(enabled){
 }
 function launchctl(args,allowMissing=false){
   try{return execFileSync('/bin/launchctl',args,{encoding:'utf8',timeout:5000,stdio:['ignore','pipe','pipe']})}
-  catch(error){if(allowMissing&&[3,113].includes(error.status))return '';throw Error('LOGIN_STARTUP_FAILED')}
+  catch(error){
+    if(allowMissing&&[3,113].includes(error.status))return '';
+    if(process.env.GITHUB_ACTIONS==='true')console.error(JSON.stringify({launchctlAction:args[0],status:error.status,code:error.code,diagnostic:String(error.stderr||'').slice(0,1200)}));
+    throw Error('LOGIN_STARTUP_FAILED');
+  }
 }
 function unloadAgent(){
   // Address only this label in the current user's GUI domain.
