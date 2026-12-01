@@ -1,44 +1,67 @@
-<p align="center"><img src="assets/huanban.png" width="144" alt="换班搭子" /></p>
-<h1 align="center">换班</h1>
-<p align="center">在 Codex 头像里，换个账号继续。</p>
-<p align="center"><a href="https://github.com/SSSugar666/huanban/releases/tag/v0.6.0-preview.19">下载 Windows 预览版</a> · <a href="docs/INSTALL.md">使用说明</a> · <a href="https://github.com/SSSugar666/huanban/issues">反馈问题</a> · <a href="https://gitee.com/sssugar0310/codex-account-menu">Gitee</a></p>
+<p align="center">
+  <img src="assets/huanban.png" width="132" alt="换班" />
+</p>
 
-换班是 Codex 桌面端的社区账号切换工具。在原有头像菜单中添加账号、手动切换，并查看 5 小时与每周额度。日常操作留在头像菜单里，安装器负责安装、状态检查和停用。
+<h1 align="center">换班 · Huanban</h1>
+<p align="center">在 Codex 的头像菜单里，管理和切换账号。</p>
+<p align="center">
+  <a href="https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.19/Huanban-0.6.0-preview.19-windows-x64.exe"><strong>下载 Windows 安装包</strong></a> ·
+  <a href="docs/INSTALL.md">使用指南</a> ·
+  <a href="docs/CROSS-PLATFORM.md">平台适配</a> ·
+  <a href="https://github.com/SSSugar666/huanban/issues">问题反馈</a>
+</p>
+<p align="center">
+  <a href="https://github.com/SSSugar666/huanban/actions/workflows/ci.yml"><img src="https://github.com/SSSugar666/huanban/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-24292f.svg" alt="MIT License" /></a>
+</p>
 
-当前版本 **0.6.0-preview.19**，MIT 许可。依赖原版内部接口，处于预览阶段。
+换班是 Codex 桌面端的社区账号管理工具。在原有头像菜单中添加账号、手动切换，查看各账号的 5 小时与每周额度。日常操作留在原版界面，桌面入口用于查看状态和启停功能。
 
-## 下载
+> 当前发布版本为 **0.6.0-preview.19**，仅提供 **Windows x64 预览版**。本项目非 OpenAI 官方产品，依赖原版内部接口。
 
-| 平台 | 状态 | 安装包 |
-| --- | --- | --- |
-| Windows x64 | 预览版 | [EXE 与校验文件](https://github.com/SSSugar666/huanban/releases/tag/v0.6.0-preview.19) |
-| macOS · Apple Silicon | 基础模块适配中 | [进度](docs/CROSS-PLATFORM.md)，暂无安装包 |
-| macOS · Intel | 基础模块适配中 | [进度](docs/CROSS-PLATFORM.md)，暂无安装包 |
-| Windows ARM64 / Linux | 尚未适配 | 暂无 |
+## 下载安装
 
-当前验证对象为 Windows 商店包 `26.1120.6357.0`，引擎 `0.171.0-alpha.13.2`。原版在开始菜单中显示为 **ChatGPT**。其他版本须通过本机兼容性检查，不能据此视为完整兼容。详见[支持范围](docs/COMPATIBILITY.md)。
+**[下载 Windows x64 安装包（EXE，约 38 MB）](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.19/Huanban-0.6.0-preview.19-windows-x64.exe)**
+
+[备用下载：Gitee](https://gitee.com/sssugar0310/codex-account-menu/releases/download/v0.6.0-preview.19/Huanban-0.6.0-preview.19-windows-x64.exe) · [SHA256 校验文件](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.19/Huanban-0.6.0-preview.19-windows-x64.exe.sha256) · [完整发布说明](https://github.com/SSSugar666/huanban/releases/tag/v0.6.0-preview.19)
+
+| 系统与架构 | 支持状态 | 安装包 |
+| :--- | :--- | :--- |
+| Windows x64 | 预览版 | 已发布 |
+| macOS · M 系列 / Intel | 开发中 | 尚未发布 |
+| Windows ARM64 | 计划适配 | 尚未发布 |
+| Linux | 计划适配 | 尚未发布 |
+
+Mac 已加入凭证存储、路径、登录打开和应用发现等基础模块，尚未完成原版桌面接入与安装器。详细进度见[跨平台适配](docs/CROSS-PLATFORM.md)，原版版本要求见[兼容性说明](docs/COMPATIBILITY.md)。
 
 ## 开始使用
 
-1. 安装官方桌面应用，并完成原版登录。
-2. 运行换班 EXE，等待安装完成，点击 **打开 ChatGPT**。首次接入可能需要正常重开一次。
-3. 点击左下角头像，选择 **添加账号**，在浏览器完成官方登录。点击另一个账号即可切换；有运行任务时先中断旧任务。确认后，当前账号名称显示为绿色。
+1. **安装**：先安装官方桌面应用并完成登录，再运行换班安装包。
+2. **打开**：安装完成后点击「打开 ChatGPT」，进入原版左下角头像菜单。首次接入可能需要正常重开一次。
+3. **添加与切换**：点击「添加账号」完成官方浏览器登录，再点击目标账号。新身份确认后，账号名称显示为绿色。
 
-以后照常打开原版图标即可。桌面「换班」打开状态页，提供查看状态、打开原版和停用入口；重复点击会唤回已有状态页。额度缺失时显示横线，重置时间可悬停查看。
+手动切号会先中断旧账号运行中的任务，不要求等待其自然结束。自动启动恢复不会中断任务。右侧额度圆环显示剩余百分比，悬停可查看重置时间；横线表示数据缺失或暂不可用。
 
-再次运行安装包可查看状态，或选择 **停用并退出**。**关闭窗口**只关闭状态页。卸载入口在 Windows「设置 → 应用 → 已安装的应用」中。详细步骤、文件位置和常见问题见[使用说明](docs/INSTALL.md)。
+以后照常使用原版图标。双击桌面「换班」可查看状态、打开原版或停用功能。安装、更新、停用和卸载的完整步骤见[使用指南](docs/INSTALL.md)。
 
-## 工作方式
+## 功能
 
-安装器部署当前用户的后台助手和接入组件。后台助手观察原版启动，通过本机连接临时加载头像菜单；账号切换交给原生引擎处理。它是本地辅助程序，不是官方插件，也不是 Windows 系统服务。
+| 功能 | 说明 |
+| :--- | :--- |
+| 头像内管理 | 在原版菜单添加和选择账号，不增加日常管理窗口 |
+| 额度显示 | 按账号显示 5 小时、每周剩余额度与重置时间 |
+| 本地凭证 | Windows 发布版使用当前用户 DPAPI 加密新增账号凭证 |
+| 状态与开关 | 查看版本和后台状态，启用、停用或刷新状态 |
 
-原版程序文件与签名保持不变，模型请求仍由原版发送。新增账号凭证由 Windows 当前用户 DPAPI 加密保存在本机。手动切换会请求停止旧账号的运行任务，再释放连接并核实新身份；不再要求等待任务自然完成。启动时的自动恢复不会中断任务。
+## 使用边界
 
-切换可能触发原版界面刷新；从原版图标启动时，接入也可能有等待或正常重开。第二台干净电脑、整机重启、长期续期和完整模型任务切换尚未全部验收。已完成与未完成的检查记录在[验证记录](docs/RUNTIME-VALIDATION.md)中。
+换班通过当前用户的后台助手和本机接入组件工作，不修改原版程序文件与签名，模型请求仍由原版发送。
 
-## 开发
+切换可能触发原版界面刷新；冷启动可能等待或正常重开。当前仍是预览版，第二台干净电脑、整机重启、长期续期和完整真实任务切换尚未全部验收。具体证据见[验证记录](docs/RUNTIME-VALIDATION.md)，凭证及本机连接边界见[安全说明](SECURITY.md)。
 
-构建要求：Windows x64、Node 22.22+、.NET Framework 编译器。使用安装包无需安装开发工具。
+## 开发与文档
+
+Windows 构建需要 Node 22.22+ 和 .NET Framework 编译器；使用安装包无需开发环境。
 
 ```powershell
 npm ci --ignore-scripts
@@ -46,6 +69,18 @@ npm test
 powershell -ExecutionPolicy Bypass -File install/Build-Runtime-Package.ps1
 ```
 
-[架构](docs/ARCHITECTURE.md) · [参与开发](CONTRIBUTING.md) · [发布规范](docs/RELEASING.md) · [版本记录](CHANGELOG.md) · [安全与隐私](SECURITY.md) · [第三方许可](THIRD_PARTY_NOTICES.md)
+| 文档 | 内容 |
+| :--- | :--- |
+| [使用指南](docs/INSTALL.md) | 安装、切号、启停、卸载与常见问题 |
+| [兼容性说明](docs/COMPATIBILITY.md) | 已验证版本、支持范围与验收要求 |
+| [跨平台适配](docs/CROSS-PLATFORM.md) | Mac、Windows ARM64、Linux 的开发进度 |
+| [架构说明](docs/ARCHITECTURE.md) | 接入方式、账号事务与凭证生命周期 |
+| [参与开发](CONTRIBUTING.md) | 开发准备、检查与提交要求 |
+| [发布规范](docs/RELEASING.md) | 平台声明、版本包、校验与发布流程 |
+| [版本记录](CHANGELOG.md) | 已发布版本的变化 |
 
-历史插件与原位修改资料保留供开发参考，不属于当前安装步骤。
+## 反馈与许可
+
+请在 [Issues](https://github.com/SSSugar666/huanban/issues) 提供原版版本、换班版本、复现步骤与错误码。不要上传账号文件、令牌或未经检查的原始日志。
+
+本项目使用 [MIT 许可证](LICENSE)，第三方组件见[许可清单](THIRD_PARTY_NOTICES.md)。源码同步托管于 [GitHub](https://github.com/SSSugar666/huanban) 和 [Gitee](https://gitee.com/sssugar0310/codex-account-menu)。

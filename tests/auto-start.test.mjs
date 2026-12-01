@@ -28,7 +28,7 @@ test('packaged startup uses its finite process helper without paying for a Power
   assert.equal(processCalls,1);
 });
 test('a live managed older version is preserved, while stale and redirected markers are not trusted',()=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'cam-auto-start-')),sessions=path.join(root,'RuntimeSessions'),stage=path.join(sessions,'session-test'),activeFile=path.join(sessions,'active.json'),planFile=path.join(stage,'runtime-plan.json');
+  const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'cam-auto-start-')),sessions=path.join(root,'RuntimeSessions'),stage=path.join(sessions,'session-test'),activeFile=path.join(sessions,'active.json'),planFile=path.join(stage,'runtime-plan.json');
   fs.mkdirSync(stage,{recursive:true});
   const plan={runtimeVersion:'0.6.0-preview.1',guiPid:target.pid,appExe:info.appExe,guiCreated:original.created};
   fs.writeFileSync(planFile,JSON.stringify(plan));fs.writeFileSync(activeFile,JSON.stringify({plan:planFile,guiCreated:original.created}));
@@ -37,5 +37,5 @@ test('a live managed older version is preserved, while stale and redirected mark
     assert.equal(managed(activeFile,sessions,{...original,created:'reused-pid'},target),false);
     fs.writeFileSync(planFile,JSON.stringify({...plan,probe:true}));assert.equal(managed(activeFile,sessions,original,target),false);
     fs.writeFileSync(activeFile,JSON.stringify({plan:path.join(root,'runtime-plan.json'),guiCreated:original.created}));assert.equal(managed(activeFile,sessions,original,target),false);
-  }finally{assert.equal(path.dirname(root),path.resolve(os.tmpdir()));assert.ok(path.basename(root).startsWith('cam-auto-start-'));fs.rmSync(root,{recursive:true,force:true});}
+  }finally{assert.equal(path.dirname(root),path.resolve(fs.realpathSync(os.tmpdir())));assert.ok(path.basename(root).startsWith('cam-auto-start-'));fs.rmSync(root,{recursive:true,force:true});}
 });

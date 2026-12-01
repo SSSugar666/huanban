@@ -41,7 +41,7 @@ export function prepare({ input, output, target = 'windows-x64' }) {
     schemaVersion: 1, product: platforms.product, version, channel: 'preview',
     source: { repository: platforms.repository, commit },
     artifacts: [{ target, file: name, bytes: bytes.length, sha256, codeSigned: false }],
-    unavailableTargets: Object.keys(platforms.targets).filter(key => platforms.targets[key].status === 'unimplemented'),
+    unavailableTargets: Object.keys(platforms.targets).filter(key => platforms.targets[key].status !== 'preview'),
   };
   fs.mkdirSync(output, { recursive: true });
   put(path.join(output, name), bytes);
