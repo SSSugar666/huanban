@@ -88,11 +88,14 @@ function status(){
 }
 async function watch(){
   const attempted=new Set();let stopped=false;
+  const gate=new(require('./local-gate.cjs').LocalGate)(path.join(locations().data,'integration.json'));
+  let cachedApps=[],nextDiscovery=0;
   const stop=()=>{stopped=true};process.once('SIGTERM',stop);process.once('SIGINT',stop);
   while(!stopped){
-    if(!status().enabled)return;
+    if(!await gate.refresh())return;
     try{
-      const apps=require('./macos-discovery.cjs').discover().filter(app=>app.vendorVerified&&app.supportedArchitecture);
+      if(Date.now()>=nextDiscovery){cachedApps=require('./macos-discovery.cjs').discover().filter(app=>app.vendorVerified&&app.supportedArchitecture);nextDiscovery=Date.now()+30000;}
+      const apps=cachedApps;
       if(apps.length===1){
         const {processes}=await host('inventory',{appExe:apps[0].appExe});
         for(const processInfo of processes){
