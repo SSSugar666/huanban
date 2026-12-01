@@ -12,7 +12,7 @@ app="$out/Huanban.app"
 test ! -e "$app" || { echo 'BUILD_OUTPUT_EXISTS' >&2; exit 1; }
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/runtime" "$app/Contents/Resources/bin" "$app/Contents/Resources/src"
 bash install/macos/build-core.sh
-xcrun swiftc -O -framework AppKit install/macos/Huanban.swift -o "$app/Contents/MacOS/Huanban"
+xcrun swiftc -target "$arch-apple-macosx14.0" -O -framework AppKit install/macos/Huanban.swift -o "$app/Contents/MacOS/Huanban"
 cp bin/RuntimeHost bin/RuntimeShim bin/RuntimeLock bin/VaultCrypt "$app/Contents/Resources/bin/"
 cp "$(command -v node)" "$app/Contents/Resources/runtime/node"
 cp src/*.cjs src/menu.js "$app/Contents/Resources/src/"
@@ -37,7 +37,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundleVersion</key><string>$(node -p 'require("./package.json").version.match(/preview\.(\d+)/)[1]')</string>
-<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST

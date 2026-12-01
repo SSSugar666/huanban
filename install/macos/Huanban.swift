@@ -41,9 +41,9 @@ final class HuanbanApp: NSObject, NSApplicationDelegate {
         let subtitle = label("Codex 账号切换", 13); subtitle.textColor = .secondaryLabelColor; subtitle.frame = NSRect(x: 120, y: 337, width: 300, height: 25); content.addSubview(subtitle)
         let card = NSView(frame: NSRect(x: 32, y: 138, width: 536, height: 170)); card.wantsLayer = true; card.layer?.backgroundColor = NSColor.white.cgColor; card.layer?.cornerRadius = 16
         content.addSubview(card)
-        state.font = .systemFont(ofSize: 23, weight: .bold); state.frame = NSRect(x: 24, y: 111, width: 490, height: 34); card.addSubview(state)
-        detail.font = .systemFont(ofSize: 13); detail.textColor = .secondaryLabelColor; detail.frame = NSRect(x: 25, y: 20, width: 488, height: 75); card.addSubview(detail)
-        primary.frame = NSRect(x: 32, y: 75, width: 536, height: 44); primary.bezelStyle = .rounded; primary.controlSize = .large; primary.font = .systemFont(ofSize: 15, weight: .semibold); primary.contentTintColor = .systemIndigo; primary.target = self; primary.action = #selector(open); content.addSubview(primary)
+        state.font = .systemFont(ofSize: 23, weight: .bold); state.frame = NSRect(x: 56, y: 249, width: 490, height: 34); content.addSubview(state)
+        detail.font = .systemFont(ofSize: 13); detail.textColor = NSColor(calibratedRed: 0.28, green: 0.33, blue: 0.41, alpha: 1); detail.frame = NSRect(x: 57, y: 158, width: 488, height: 75); content.addSubview(detail)
+        primary.frame = NSRect(x: 32, y: 75, width: 536, height: 44); primary.bezelStyle = .rounded; primary.controlSize = .large; primary.font = .systemFont(ofSize: 15, weight: .semibold); primary.bezelColor = .systemIndigo; primary.contentTintColor = .white; primary.target = self; primary.action = #selector(open); content.addSubview(primary)
         toggle.frame = NSRect(x: 28, y: 25, width: 125, height: 30); toggle.bezelStyle = .inline; toggle.target = self; toggle.action = #selector(changeEnabled); content.addSubview(toggle)
         remove.frame = NSRect(x: 452, y: 25, width: 120, height: 30); remove.bezelStyle = .inline; remove.target = self; remove.action = #selector(uninstall); content.addSubview(remove)
         let refreshButton = NSButton(title: "刷新状态", target: self, action: #selector(refresh)); refreshButton.frame = NSRect(x: 242, y: 25, width: 120, height: 30); refreshButton.bezelStyle = .inline; content.addSubview(refreshButton)

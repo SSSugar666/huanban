@@ -101,6 +101,34 @@ try {
     }
   }
   if (plan) {
+    try {
+      const targets = await (
+        await fetch('http://127.0.0.1:' + plan.debugPort + '/json/list', {
+          signal: AbortSignal.timeout(2000),
+        })
+      ).json();
+      const target = targets.find(
+        (value) => value.type === 'page' && value.url.startsWith('app://-/'),
+      );
+      if (target) {
+        const connection = new CdpConnection(target.webSocketDebuggerUrl);
+        try {
+          const state = await connection.call('Runtime.evaluate', {
+            expression:
+              '({ready:document.readyState,loginVisible:/sign in|log in|登录|登入/i.test(document.body?.innerText||""),title:document.title})',
+            returnByValue: true,
+          });
+          console.log(JSON.stringify({ isolatedWindowState: state.result?.value }));
+          const screenshot = await connection.call('Page.captureScreenshot', { format: 'png' });
+          fs.writeFileSync(
+            path.join(path.dirname(bundle), 'original-isolated-window.png'),
+            Buffer.from(screenshot.data, 'base64'),
+          );
+        } finally {
+          connection.close();
+        }
+      }
+    } catch {}
     const startup = path.join(path.dirname(plan.events), 'original-startup.log');
     if (fs.existsSync(startup)) {
       const lines = fs
