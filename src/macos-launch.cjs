@@ -36,6 +36,15 @@ async function launch({probe=false,automatic=null,root=path.resolve(__dirname,'.
       return{ok:true,mode:'existing-original-opened',runtimeVersion:active.runtimeVersion};
     }
   }
+  const stage=path.join(sessions,'session-'+crypto.randomUUID());privateDirectory(stage);
+  const compatibilityFile=path.join(data,'macos-compatibility.json');
+  const engineInfo=fs.statSync(info.engine);
+  const key=JSON.stringify({version:require('../package.json').version,engine:info.engine,size:engineInfo.size,mtime:engineInfo.mtimeMs});
+  let cached;try{noLinks(compatibilityFile);cached=JSON.parse(fs.readFileSync(compatibilityFile,'utf8'))}catch{}
+  if(cached?.key!==key||cached?.verified!==true){
+    await checkCompatibility(info.engine,path.join(stage,'Compatibility'));
+    atomic(compatibilityFile,JSON.stringify({key,verified:true}));
+  }
   const inventory=await host('inventory',{appExe:info.appExe});
   if(inventory.processes.length){
     if(probe)throw Error('ORIGINAL_ALREADY_RUNNING');
@@ -48,8 +57,6 @@ async function launch({probe=false,automatic=null,root=path.resolve(__dirname,'.
     const deadline=Date.now()+5000;
     while((await host('inventory',{appExe:info.appExe})).processes.length){if(Date.now()>deadline)throw Error('NORMAL_RESTART_DECLINED');await sleep(100)}
   }
-  const stage=path.join(sessions,'session-'+crypto.randomUUID());privateDirectory(stage);
-  await checkCompatibility(info.engine,path.join(stage,'Compatibility'));
   const home=probe?path.join(stage,'home'):(process.env.CODEX_HOME||path.join(os.homedir(),'.codex'));
   const plan={format:1,runtimeVersion:require('../package.json').version,probe,appExe:info.appExe,engine:info.engine,node:process.execPath,
     entry:path.join(root,'src','runtime-entry.cjs'),events:path.join(stage,'events.jsonl'),runtimeEnabled:true,integrationMode:'local',

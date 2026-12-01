@@ -13,7 +13,6 @@ const info=JSON.parse(run('/usr/bin/plutil',['-convert','json','-o','-',path.joi
 if(!info.CFBundleExecutable||/[\\/]/.test(info.CFBundleExecutable))throw Error('INVALID_EXECUTABLE');
 const exe=path.join(bundle,'Contents/MacOS',info.CFBundleExecutable);
 const engine=path.join(bundle,'Contents/Resources/codex');
-const signing=execFileSync('/usr/bin/codesign',['-dv','--verbose=4',bundle],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
 // codesign writes certificate metadata to stderr even on success.
 const {spawnSync}=await import('node:child_process');
 const signature=spawnSync('/usr/bin/codesign',['-dv','--verbose=4',bundle],{encoding:'utf8'}).stderr;
@@ -21,6 +20,7 @@ const team=signature.match(/^TeamIdentifier=(.+)$/m)?.[1];
 if(!team||team==='not set')throw Error('DEVELOPER_TEAM_REQUIRED');
 const arch=run('/usr/bin/lipo',['-archs',exe]).trim();
 const engineArch=run('/usr/bin/lipo',['-archs',engine]).trim();
+console.log(JSON.stringify({bundleId:info.CFBundleIdentifier,version:info.CFBundleShortVersionString,team,arch,engineArch}));
 const archive=path.join(bundle,'Contents/Resources/app.asar');
 const findings={cliOverride:false,rendererScheme:false};
 for(const file of listPackage(archive).filter(p=>/\.(?:c?js|mjs)$/.test(p)&&!p.includes('/node_modules/'))){
@@ -31,7 +31,9 @@ for(const file of listPackage(archive).filter(p=>/\.(?:c?js|mjs)$/.test(p)&&!p.i
  findings.rendererScheme ||= source.includes('app://-');
 }
 if(!findings.cliOverride||!findings.rendererScheme)throw Error('DESKTOP_CONTRACT_MISSING');
-const protocol=await checkCompatibility(engine,path.join(path.dirname(output),'compatibility'));
+const nativeArch=process.arch==='arm64'?'arm64':'x86_64';
+const runnable=engineArch.split(/\s+/).includes(nativeArch)&&arch.split(/\s+/).includes(nativeArch);
+const protocol=runnable?await checkCompatibility(engine,path.join(path.dirname(output),'compatibility')):{skipped:true,reason:'ORIGINAL_ARCHITECTURE_UNAVAILABLE'};
 const report={bundleId:info.CFBundleIdentifier,version:info.CFBundleShortVersionString,executable:info.CFBundleExecutable,team,arch,engineArch,findings,protocol};
 fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n',{mode:0o600});
 console.log(JSON.stringify(report));
