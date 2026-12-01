@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0-preview.13
+
+- Show a persistent installed-state page on repeat invocation of the same installer: component version, enabled flag, observed companion process and registered login startup entry. Do not silently reinstall or open the original app.
+- Keep initial progress and completion visible; provide explicit Open ChatGPT, Repair installation and Close actions. Installation no longer automatically invokes the app launcher.
+- Update the common installation receipt for interactive and install-only deployment. Read current registration/files/settings/processes for the state page instead of trusting a stale receipt.
+- Use the product name 换班 in the installer and Installed Apps. Internal component paths and existing shortcuts remain compatible.
+- Extend the installer feedback checks to cover already-installed, stopped and disabled states. A running companion is not proof of a mounted avatar menu.
+
 ## 0.6.0-preview.12
 
 - Reuse an already correct private-directory ACL instead of repeatedly propagating permissions over populated runtime profiles. A measured local preparation step that exceeded ten seconds now completes in about 0.3 seconds.
