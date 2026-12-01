@@ -16,11 +16,16 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("换班 · 安装与状态")]
 [assembly: AssemblyProduct("换班")]
 [assembly: AssemblyVersion("0.6.0.0")]
-[assembly: AssemblyFileVersion("0.6.0.17")]
-[assembly: AssemblyInformationalVersion("0.6.0-preview.17")]
+[assembly: AssemblyFileVersion("0.6.0.18")]
+[assembly: AssemblyInformationalVersion("0.6.0-preview.18")]
 
 internal sealed class RuntimeSetup : Form {
-  const string Version="0.6.0-preview.17";
+  const string Version="0.6.0-preview.18";
+#if CONTROL
+  static readonly bool ControlBuild=true;
+#else
+  static readonly bool ControlBuild=false;
+#endif
   [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool CreateHardLink(string file,string existing,IntPtr reserved);
   static bool selfTesting,installOnly;
   Label status=new Label(),heading=new Label(),explanation=new Label(),stateTitle=new Label();
@@ -31,6 +36,13 @@ internal sealed class RuntimeSetup : Form {
   }
   [STAThread] static int Main(string[] args) {
     Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+    if(ControlBuild&&args.Length==0){
+      using(var mutex=new Mutex(false,"Local\\HuanbanStatus-"+Version)){
+        if(!mutex.WaitOne(0)){RestoreStatusWindow();return 0;}
+        try{using(var form=new RuntimeSetup())Application.Run(form);return 0;}finally{mutex.ReleaseMutex();}
+      }
+    }
+    if(ControlBuild&&!(args.Length==2&&(args[0]=="--feedback-self-test"||args[0]=="--status-report")))return 2;
     if(args.Length==2&&(args[0]=="--install-self-test"||args[0]=="--install-self-test-fresh"))return InstallSelfTest(args[1],args[0]=="--install-self-test");
     if(args.Length==2&&args[0]=="--install-only") {
       installOnly=true;
@@ -42,7 +54,7 @@ internal sealed class RuntimeSetup : Form {
       try{WriteReport(args[1],ReadInstallation());return 0;}catch{return 1;}
     }
     if(args.Length==2&&args[0]=="--self-test") {
-      try {selfTesting=true;var bytes=Payload();using(var memory=new MemoryStream(bytes))using(var zip=new ZipArchive(memory,ZipArchiveMode.Read)){if(zip.GetEntry("bin/RuntimeWindow.exe")==null||zip.GetEntry("bin/RuntimeWatcher.exe")==null||zip.GetEntry("src/auto-start.cjs")==null||zip.GetEntry("src/runtime-launch.cjs")==null||zip.GetEntry("bin/RuntimeShim.exe")==null||zip.GetEntry("bin/RuntimeAlias.exe")==null||zip.GetEntry("bin/RestartOriginal.exe")==null||zip.GetEntry("CodexAccountMenu.exe")==null||zip.GetEntry("runtime/node.exe")==null)throw new Exception("Missing payload");foreach(var entry in zip.Entries)ValidateRelative(entry.FullName);}using(var form=new RuntimeSetup()){form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-32000,-32000);form.ShowInTaskbar=false;form.Opacity=0;form.Show();Application.DoEvents();using(var bitmap=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));bitmap.Save(Path.ChangeExtension(Path.GetFullPath(args[1]),".png"));}form.busy=false;}File.WriteAllText(args[1],"{\"verified\":true,\"version\":\""+Version+"\",\"originalChanged\":false}");return 0;}catch{return 1;}
+      try {selfTesting=true;var bytes=Payload();using(var memory=new MemoryStream(bytes))using(var zip=new ZipArchive(memory,ZipArchiveMode.Read)){if(zip.GetEntry("RuntimeControl.exe")==null||zip.GetEntry("bin/RuntimeWindow.exe")==null||zip.GetEntry("bin/RuntimeWatcher.exe")==null||zip.GetEntry("src/auto-start.cjs")==null||zip.GetEntry("src/runtime-launch.cjs")==null||zip.GetEntry("bin/RuntimeShim.exe")==null||zip.GetEntry("bin/RuntimeAlias.exe")==null||zip.GetEntry("bin/RestartOriginal.exe")==null||zip.GetEntry("CodexAccountMenu.exe")==null||zip.GetEntry("runtime/node.exe")==null)throw new Exception("Missing payload");foreach(var entry in zip.Entries)ValidateRelative(entry.FullName);}using(var form=new RuntimeSetup()){form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-32000,-32000);form.ShowInTaskbar=false;form.Opacity=0;form.Show();Application.DoEvents();using(var bitmap=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));bitmap.Save(Path.ChangeExtension(Path.GetFullPath(args[1]),".png"));}form.busy=false;}File.WriteAllText(args[1],"{\"verified\":true,\"version\":\""+Version+"\",\"originalChanged\":false}");return 0;}catch{return 1;}
     }
     try{using(var form=new RuntimeSetup())Application.Run(form);return 0;}
     catch(Exception error){try{WriteReport(SetupReport(),new{ok=false,installed=false,error=error.GetType().Name,code=error.HResult});}catch{}MessageBox.Show("安装程序未能完成。\r\n错误码："+(error.HResult&0xffff)+"\r\n记录位置："+SetupReport(),"换班 · 安装",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}
@@ -62,18 +74,38 @@ internal sealed class RuntimeSetup : Form {
     explanation.Text="安装一次，照常打开 Codex。";explanation.Location=new Point(34,335);explanation.Size=new Size(400,46);explanation.ForeColor=Color.FromArgb(91,94,88);explanation.Font=new Font(Font.FontFamily,9F);Controls.Add(explanation);
     progress.Location=new Point(32,127);progress.Size=new Size(536,3);progress.Style=ProgressBarStyle.Marquee;Controls.Add(progress);
     open.Text="打开 ChatGPT";open.Location=new Point(32,391);open.Size=new Size(192,44);((QuietButton)open).Primary=true;open.Visible=false;open.Click+=async delegate{await OpenInstalled();};Controls.Add(open);
-    repair.Text="修复安装";repair.Location=new Point(464,332);repair.Size=new Size(104,30);repair.Visible=false;((QuietButton)repair).Bare=true;repair.Font=new Font(Font.FontFamily,9F);repair.Click+=async delegate{await InstallVisible();};Controls.Add(repair);
+    repair.Text=ControlBuild?"刷新状态":"修复安装";repair.Location=new Point(464,332);repair.Size=new Size(104,30);repair.Visible=false;((QuietButton)repair).Bare=true;repair.Font=new Font(Font.FontFamily,9F);repair.Click+=async delegate{if(ControlBuild)await RefreshStatus();else await InstallVisible();};Controls.Add(repair);
     toggle.Location=new Point(236,391);toggle.Size=new Size(160,44);toggle.Visible=false;toggle.Click+=async delegate{await ToggleFeature();};Controls.Add(toggle);
     finish.Text="关闭窗口";finish.Location=new Point(408,391);finish.Size=new Size(160,44);finish.Enabled=false;finish.Click+=delegate{Close();};Controls.Add(finish);AcceptButton=finish;
     Controls.Add(new Label{Text=Version,Location=new Point(34,446),Size=new Size(400,18),Font=new Font("Segoe UI",8F),ForeColor=Color.FromArgb(111,114,108)});
     if(!selfTesting)Shown+=async delegate {
       Activate();BringToFront();
       var state=await Task.Run(()=>ReadInstallation());
-      if(state.complete&&state.version==Version){ShowInstalled(state);return;}
+      if(state.complete&&(ControlBuild||state.version==Version)){ShowInstalled(state);return;}
+      if(ControlBuild){ShowMissingInstallation();return;}
       await InstallVisible();
     };
     FormClosing+=delegate(object s,FormClosingEventArgs e){if(busy){e.Cancel=true;status.Text="正在完成当前安全步骤，请稍候。";}};
   }
+  [DllImport("user32.dll")]static extern bool ShowWindowAsync(IntPtr window,int command);
+  [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr window);
+  [DllImport("user32.dll")]static extern bool IsIconic(IntPtr window);
+  static void RestoreStatusWindow(){
+    string own=Application.ExecutablePath;
+    for(int attempt=0;attempt<10;attempt++){
+      foreach(var p in Process.GetProcessesByName("RuntimeControl"))using(p)try{
+        if(p.Id==Process.GetCurrentProcess().Id||p.SessionId!=Process.GetCurrentProcess().SessionId||!String.Equals(p.MainModule.FileName,own,StringComparison.OrdinalIgnoreCase))continue;
+        var window=p.MainWindowHandle;if(window!=IntPtr.Zero){ShowWindowAsync(window,IsIconic(window)?9:5);SetForegroundWindow(window);return;}
+      }catch{}
+      Thread.Sleep(100);
+    }
+  }
+  void ShowMissingInstallation(){
+    stateTitle.Text="需要修复安装";explanation.Text="请重新运行下载的换班安装包。";featureEnabled=false;
+    Complete("未找到完整安装组件。\r\n此状态页不会自动安装或重开原版。\r\n运行换班安装.exe 后选择修复安装。");
+    repair.Visible=true;repair.Enabled=true;
+  }
+  async Task RefreshStatus(){BeginWork("正在刷新状态…");var state=await Task.Run(()=>ReadInstallation());if(state.complete)ShowInstalled(state);else ShowMissingInstallation();}
   [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr window,int attribute,ref int value,int size);
   protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);try{int rounded=2;DwmSetWindowAttribute(Handle,33,ref rounded,4);}catch{}}
   protected override CreateParams CreateParams{get{var value=base.CreateParams;value.ClassStyle|=0x20000;return value;}}
@@ -275,8 +307,8 @@ internal sealed class RuntimeSetup : Form {
     string desktop=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),shortcut=Path.Combine(desktop,"换班.lnk");
     if(createShortcut) {
       Type shellType=Type.GetTypeFromProgID("WScript.Shell");dynamic shell=Activator.CreateInstance(shellType);dynamic link=shell.CreateShortcut(shortcut);
-      if(File.Exists(shortcut)){string existing=Path.GetFullPath((string)link.TargetPath);if(Path.GetFileName(existing)!="CodexAccountMenu.exe"||!String.Equals(Path.GetDirectoryName(Path.GetDirectoryName(existing)),parent,StringComparison.OrdinalIgnoreCase))return root;}
-      link.TargetPath=Path.Combine(root,"CodexAccountMenu.exe");link.WorkingDirectory=root;link.IconLocation=Path.Combine(root,"CodexAccountMenu.exe")+",0";link.Description="换班 · Codex 账号切换";link.Save();
+      if(File.Exists(shortcut)){string existing=Path.GetFullPath((string)link.TargetPath);if((Path.GetFileName(existing)!="CodexAccountMenu.exe"&&Path.GetFileName(existing)!="RuntimeControl.exe")||!String.Equals(Path.GetDirectoryName(Path.GetDirectoryName(existing)),parent,StringComparison.OrdinalIgnoreCase))return root;}
+      link.TargetPath=Path.Combine(root,"RuntimeControl.exe");link.WorkingDirectory=root;link.IconLocation=Path.Combine(root,"RuntimeControl.exe")+",0";link.Description="换班 · 查看状态、打开原版或停用";link.Save();
       // Migrate only this product's owned legacy shortcut; leave other links alone.
       string legacy=Path.Combine(desktop,"Codex（头像账号菜单）.lnk");
       if(File.Exists(legacy)){

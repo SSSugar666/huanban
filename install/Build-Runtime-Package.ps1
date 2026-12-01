@@ -39,6 +39,12 @@ if($LASTEXITCODE){throw 'Official alias helper build failed'}
 if($LASTEXITCODE){throw 'Normal shutdown helper build failed'}
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ ('/win32icon:'+$icon) /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll ('/out:'+(Join-Path $stage 'CodexAccountMenu.exe')) (Join-Path $PSScriptRoot 'RuntimeLauncher.cs')
 if($LASTEXITCODE){throw 'Launcher build failed'}
+& $compiler /nologo /target:winexe /define:CONTROL /platform:x64 /optimize+ ('/win32icon:'+$icon) /reference:Microsoft.CSharp.dll /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll ('/win32manifest:'+(Join-Path $PSScriptRoot 'Setup.manifest')) ('/resource:'+$brand+',Brand.png') ('/out:'+(Join-Path $stage 'RuntimeControl.exe')) (Join-Path $PSScriptRoot 'RuntimeSetup.cs')
+if($LASTEXITCODE){throw 'Status control build failed'}
+$controlReport=Join-Path $build 'runtime-control-self-test.json'
+$p=Start-Process -FilePath (Join-Path $stage 'RuntimeControl.exe') -ArgumentList @('--feedback-self-test',('"'+$controlReport+'"')) -WindowStyle Hidden -PassThru -Wait
+if($p.ExitCode){throw 'Status control feedback self-test failed'}
+Get-Content -LiteralPath $controlReport
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ ('/win32icon:'+$icon) /reference:System.Web.Extensions.dll /reference:System.Management.dll /reference:System.Windows.Forms.dll ('/out:'+(Join-Path $bin 'RuntimeWatcher.exe')) (Join-Path $PSScriptRoot 'RuntimeWatcher.cs')
 if($LASTEXITCODE){throw 'Startup watcher build failed'}
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ ('/win32icon:'+$icon) /reference:System.Web.Extensions.dll /reference:System.Management.dll ('/out:'+(Join-Path $bin 'RuntimeWindow.exe')) (Join-Path $PSScriptRoot 'RuntimeWindow.cs')

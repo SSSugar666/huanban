@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0-preview.18
+
+- Make the 换班 desktop shortcut open an installed status page directly. Previously it only activated the original app, so clicking while that app was already open produced no obvious feedback.
+- Reuse the installer's status UI in a small installed control executable. Repeated opening restores the existing status window; the explicit Open ChatGPT action retains the original launch flow.
+- Keep installation/repair in the installer. The desktop status page refreshes state without extracting components or opening the original app automatically.
+
 ## 0.6.0-preview.17
 
 - Replace the code-window placeholder with an illustrated pair of shift-worker mascots: one alert, one sleepy, with a small coding mark.
