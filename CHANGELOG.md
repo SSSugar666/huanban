@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0-preview.14
+
+- Add Stop and exit to the installation/status window: disable account controls, remove only this tool's owned login startup entry, and wait for the companion to exit cooperatively. Preserve the original window and encrypted accounts.
+- Show Enable when disabled; restore the setting, startup registration and companion without reinstalling or automatically reopening the original app.
+- Label closing the state page separately as Close window. Already loaded native protocol adapters remain until the original app exits normally; stopping the watcher is not a claim that all in-process integration has unloaded.
+- Check disable/re-enable settings, owned startup commands and both button states in isolated installer checks. No production stop is performed by the self-tests.
+
 ## 0.6.0-preview.13
 
 - Show a persistent installed-state page on repeat invocation of the same installer: component version, enabled flag, observed companion process and registered login startup entry. Do not silently reinstall or open the original app.

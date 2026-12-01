@@ -15,16 +15,16 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Codex Account Menu Runtime Setup")]
 [assembly: AssemblyProduct("Codex Account Menu")]
 [assembly: AssemblyVersion("0.6.0.0")]
-[assembly: AssemblyFileVersion("0.6.0.13")]
-[assembly: AssemblyInformationalVersion("0.6.0-preview.13")]
+[assembly: AssemblyFileVersion("0.6.0.14")]
+[assembly: AssemblyInformationalVersion("0.6.0-preview.14")]
 
 internal sealed class RuntimeSetup : Form {
-  const string Version="0.6.0-preview.13";
+  const string Version="0.6.0-preview.14";
   [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool CreateHardLink(string file,string existing,IntPtr reserved);
   static bool selfTesting,installOnly;
   Label status=new Label(),heading=new Label(),explanation=new Label();
-  Button finish=new Button(),open=new Button(),repair=new Button();
-  ProgressBar progress=new ProgressBar();bool busy=true;string installedRoot;
+  Button finish=new Button(),open=new Button(),repair=new Button(),toggle=new Button();
+  ProgressBar progress=new ProgressBar();bool busy=true,featureEnabled;string installedRoot;
   sealed class InstallationState {
     public string root,version;public bool complete,enabled,startup,background;
   }
@@ -47,14 +47,15 @@ internal sealed class RuntimeSetup : Form {
     catch(Exception error){try{WriteReport(SetupReport(),new{ok=false,installed=false,error=error.GetType().Name,code=error.HResult});}catch{}MessageBox.Show("安装程序未能完成。\r\n错误码："+(error.HResult&0xffff)+"\r\n记录位置："+SetupReport(),"Codex 账号菜单安装",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}
   }
   RuntimeSetup() {
-    Text="换班 · 安装与状态";ClientSize=new Size(540,352);Font=new Font("Microsoft YaHei UI",9F);StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;BackColor=Color.White;
+    Text="换班 · 安装与状态";ClientSize=new Size(540,382);Font=new Font("Microsoft YaHei UI",9F);StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;BackColor=Color.White;
     heading.Text="换班";heading.Font=new Font(Font.FontFamily,21F,FontStyle.Bold);heading.Location=new Point(24,20);heading.Size=new Size(490,44);Controls.Add(heading);
     explanation.Text="ChatGPT 头像账号菜单\r\n安装一次，后台辅助程序随当前用户登录启动。";explanation.Location=new Point(26,76);explanation.Size=new Size(490,48);explanation.ForeColor=Color.DimGray;Controls.Add(explanation);
     status.Location=new Point(26,143);status.Size=new Size(490,108);status.Text="正在检查安装状态…";Controls.Add(status);
     progress.Location=new Point(26,263);progress.Size=new Size(488,5);progress.Style=ProgressBarStyle.Marquee;Controls.Add(progress);
-    open.Text="打开 ChatGPT";open.Location=new Point(26,296);open.Size=new Size(142,32);open.Visible=false;open.Click+=async delegate{await OpenInstalled();};Controls.Add(open);
-    repair.Text="修复安装";repair.Location=new Point(180,296);repair.Size=new Size(110,32);repair.Visible=false;repair.Click+=async delegate{await InstallVisible();};Controls.Add(repair);
-    finish.Text="关闭";finish.Location=new Point(414,296);finish.Size=new Size(100,32);finish.Enabled=false;finish.Click+=delegate{Close();};Controls.Add(finish);AcceptButton=finish;
+    open.Text="打开 ChatGPT";open.Location=new Point(26,326);open.Size=new Size(130,32);open.Visible=false;open.Click+=async delegate{await OpenInstalled();};Controls.Add(open);
+    repair.Text="修复安装";repair.Location=new Point(26,280);repair.Size=new Size(86,28);repair.Visible=false;repair.FlatStyle=FlatStyle.Flat;repair.FlatAppearance.BorderSize=0;repair.Click+=async delegate{await InstallVisible();};Controls.Add(repair);
+    toggle.Location=new Point(166,326);toggle.Size=new Size(138,32);toggle.Visible=false;toggle.Click+=async delegate{await ToggleFeature();};Controls.Add(toggle);
+    finish.Text="关闭窗口";finish.Location=new Point(414,326);finish.Size=new Size(100,32);finish.Enabled=false;finish.Click+=delegate{Close();};Controls.Add(finish);AcceptButton=finish;
     if(!selfTesting)Shown+=async delegate {
       Activate();BringToFront();
       var state=await Task.Run(()=>ReadInstallation());
@@ -63,8 +64,8 @@ internal sealed class RuntimeSetup : Form {
     };
     FormClosing+=delegate(object s,FormClosingEventArgs e){if(busy){e.Cancel=true;status.Text="正在完成当前安全步骤，请稍候。";}};
   }
-  void Complete(string text){status.Text=text;busy=false;finish.Enabled=true;progress.Visible=false;open.Enabled=true;repair.Enabled=true;}
-  void BeginWork(string text){busy=true;finish.Enabled=false;open.Enabled=false;repair.Enabled=false;progress.Visible=true;status.Text=text;}
+  void Complete(string text){status.Text=text;busy=false;finish.Enabled=true;progress.Visible=false;open.Enabled=featureEnabled;repair.Enabled=true;toggle.Enabled=true;}
+  void BeginWork(string text){busy=true;finish.Enabled=false;open.Enabled=false;repair.Enabled=false;toggle.Enabled=false;progress.Visible=true;status.Text=text;}
   static string ComponentParent(){return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","CodexAccountMenuRuntime");}
   static InstallationState ReadInstallation(){
     var state=new InstallationState();
@@ -86,10 +87,62 @@ internal sealed class RuntimeSetup : Form {
     return state;
   }
   void ShowInstalled(InstallationState state){
-    installedRoot=state.root;heading.Text="换班已安装";
-    explanation.Text="这是头像菜单的后台辅助程序。\r\n关闭这个窗口，后台仍可继续工作。";
-    open.Visible=true;repair.Visible=true;
-    Complete("版本："+state.version+"\r\n功能："+(state.enabled?"已启用":"未启用，可点“修复安装”")+"    后台："+(state.background?"正在运行":"未检测到运行，可点“修复安装”")+"\r\n登录启动："+(state.startup?"已登记":"未登记")+"\r\n账号菜单是否已接入，请在 ChatGPT 头像中查看。");
+    installedRoot=state.root;featureEnabled=state.enabled;heading.Text=state.enabled?"换班已安装":"换班已停用";
+    explanation.Text=state.enabled?"关闭窗口，后台继续工作。\r\n“停用并退出”会停止助手，并取消登录启动。":"账号数据保留，ChatGPT 可以照常使用。\r\n点“启用换班”恢复功能和登录启动。";
+    open.Visible=true;repair.Visible=true;toggle.Visible=true;toggle.Text=state.enabled?"停用并退出":"启用换班";
+    Complete("版本："+state.version+"\r\n功能："+(state.enabled?"已启用":"未启用")+"    后台："+(state.background?"正在运行":"未检测到运行")+"\r\n登录启动："+(state.startup?"已登记":"未登记")+"\r\n"+(state.enabled?"账号菜单是否已接入，请在 ChatGPT 头像中查看。":"已加载的接入组件会随 ChatGPT 正常退出而释放。"));
+  }
+  async Task ToggleFeature(){
+    bool enable=!featureEnabled;
+    BeginWork(enable?"正在启用换班…":"正在停用账号操作并退出后台助手…\r\n保留 ChatGPT 窗口和账号数据。");
+    try{
+      bool stopped=await Task.Run(()=>SetFeatureEnabled(installedRoot,enable));
+      var state=await Task.Run(()=>ReadInstallation());ShowInstalled(state);
+      if(!enable&&stopped){Close();return;}
+      if(!enable)status.Text="账号操作已停用，登录启动已取消。\r\n后台助手仍在结束当前检查，尚未确认退出。\r\n账号数据和 ChatGPT 窗口保留；可以稍后再查看。";
+    }catch{Complete("未能完成这次开关操作，状态可能已部分改变。\r\n请关闭后重新打开查看实际状态；账号数据未删除。");}
+  }
+  static bool SetFeatureEnabled(string root,bool enabled){
+    root=Path.GetFullPath(root);string parent=ComponentParent();
+    if(!String.Equals(Path.GetDirectoryName(root),parent,StringComparison.OrdinalIgnoreCase)||!Path.GetFileName(root).StartsWith("0.",StringComparison.Ordinal))throw new IOException("Invalid component root");
+    NoLinks(root);string watcher=Path.Combine(root,"bin","RuntimeWatcher.exe");
+    string data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CodexAccountMenu");NoLinks(data);
+    using(var mutex=new Mutex(false,"Local\\CodexAccountMenuRuntimeSetup")){
+      if(!mutex.WaitOne(0))throw new IOException("Installation is busy");
+      try{
+        var current=ReadInstallation();
+        if(!current.complete||!String.Equals(current.root,root,StringComparison.OrdinalIgnoreCase))throw new IOException("Installed version changed");
+        using(var run=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")){
+          string command=run.GetValue("CodexAccountMenu") as string;
+          string next=StartupCommand(command,parent,watcher,enabled);
+          WriteLocalSettings(Path.Combine(data,"integration.json"),enabled);
+          if(next==null)run.DeleteValue("CodexAccountMenu",false);else run.SetValue("CodexAccountMenu",next);
+        }
+        if(enabled){
+          bool running=false;
+          foreach(var p in Process.GetProcessesByName("RuntimeWatcher"))using(p)try{if(p.SessionId==Process.GetCurrentProcess().SessionId&&String.Equals(p.MainModule.FileName,watcher,StringComparison.OrdinalIgnoreCase))running=true;}catch{}
+          if(!running)using(Process.Start(new ProcessStartInfo(watcher){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root})){}
+          return true;
+        }
+        // Removing its owned Run entry is the watcher's cooperative exit signal.
+        // Never kill the native app, model engine or an in-flight account check.
+        DateTime until=DateTime.UtcNow.AddSeconds(6);bool pending;
+        do{
+          pending=false;
+          foreach(var p in Process.GetProcessesByName("RuntimeWatcher"))using(p)try{
+            string exe=p.MainModule.FileName;
+            if(p.SessionId==Process.GetCurrentProcess().SessionId&&exe.StartsWith(parent+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)&&String.Equals(Path.GetFileName(exe),"RuntimeWatcher.exe",StringComparison.OrdinalIgnoreCase))pending=true;
+          }catch{}
+          if(!pending)return true;Thread.Sleep(100);
+        }while(DateTime.UtcNow<until);
+        return false;
+      }finally{mutex.ReleaseMutex();}
+    }
+  }
+  static string StartupCommand(string existing,string parent,string watcher,bool enabled){
+    string expected="\""+watcher+"\"";
+    if(existing!=null&&(!existing.StartsWith("\""+parent+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||!existing.EndsWith("\\bin\\RuntimeWatcher.exe\"",StringComparison.OrdinalIgnoreCase)))throw new IOException("Startup entry does not belong to this tool");
+    return enabled?expected:null;
   }
   async Task InstallVisible(){
     BeginWork("正在安装或检查组件，请稍候…");bool installed=false;
@@ -118,13 +171,17 @@ internal sealed class RuntimeSetup : Form {
         if(!form.Visible||form.busy||!form.finish.Enabled||!form.status.Text.StartsWith("安装完成"))throw new Exception("Completion feedback unavailable");
         using(var bitmap=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));bitmap.Save(Path.ChangeExtension(Path.GetFullPath(report),".png"));}
         form.ShowInstalled(new InstallationState{root=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(report)),"synthetic-install"),version=Version,complete=true,enabled=true,startup=true,background=true});Application.DoEvents();
-        if(form.busy||!form.finish.Enabled||!form.open.Visible||!form.repair.Visible||form.progress.Visible||form.heading.Text!="换班已安装"||!form.status.Text.Contains("正在运行")||!form.status.Text.Contains(Version))throw new Exception("Already installed feedback unavailable");
+        if(form.busy||!form.finish.Enabled||!form.open.Visible||!form.repair.Visible||!form.toggle.Visible||form.toggle.Text!="停用并退出"||form.progress.Visible||form.heading.Text!="换班已安装"||!form.status.Text.Contains("正在运行")||!form.status.Text.Contains(Version))throw new Exception("Already installed feedback unavailable");
         using(var bitmap=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));bitmap.Save(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(report)),Path.GetFileNameWithoutExtension(report)+"-installed.png"));}
         form.ShowInstalled(new InstallationState{root=form.installedRoot,version=Version,complete=true,enabled=false,startup=false,background=false});Application.DoEvents();
-        if(!form.status.Text.Contains("未启用")||!form.status.Text.Contains("未检测到运行")||!form.status.Text.Contains("未登记"))throw new Exception("Stopped or disabled state misreported");
+        if(!form.status.Text.Contains("未启用")||!form.status.Text.Contains("未检测到运行")||!form.status.Text.Contains("未登记")||form.heading.Text!="换班已停用"||form.toggle.Text!="启用换班"||form.open.Enabled)throw new Exception("Stopped or disabled state misreported");
+        string parent=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(report)),"synthetic-components"),watcher=Path.Combine(parent,Version,"bin","RuntimeWatcher.exe");
+        if(StartupCommand(null,parent,watcher,false)!=null||StartupCommand("\""+watcher+"\"",parent,watcher,false)!=null||StartupCommand(null,parent,watcher,true)!="\""+watcher+"\"")throw new Exception("Startup toggle policy failed");
+        bool unrelatedRejected=false;try{StartupCommand("\"C:\\unrelated\\other.exe\"",parent,watcher,false);}catch(IOException){unrelatedRejected=true;}
+        if(!unrelatedRejected)throw new Exception("Unrelated startup entry would be changed");
         form.finish.PerformClick();Application.DoEvents();if(form.Visible)throw new Exception("Finish did not close installer");
       }
-      WriteReport(report,new{ok=true,initialProgressVisible=true,completionVisible=true,alreadyInstalledVisible=true,openAndRepairAvailable=true,stoppedOrDisabledNotMisreported=true,finishButtonCloses=true,noAutomaticClose=true,originalAppTouched=false});return 0;
+      WriteReport(report,new{ok=true,initialProgressVisible=true,completionVisible=true,alreadyInstalledVisible=true,openAndRepairAvailable=true,stopAndResumeAvailable=true,ownedStartupToggleOnly=true,stoppedOrDisabledNotMisreported=true,finishButtonCloses=true,noAutomaticClose=true,originalAppTouched=false});return 0;
     }catch(Exception error){WriteReport(report,new{ok=false,error=error.GetType().Name});return 1;}
   }
   static byte[] Payload() {
@@ -182,7 +239,7 @@ internal sealed class RuntimeSetup : Form {
     }
     return root;
   }
-  static void WriteLocalSettings(string settings){NoLinks(settings);Directory.CreateDirectory(Path.GetDirectoryName(settings));string temporary=settings+"."+Guid.NewGuid().ToString("N")+".tmp";File.WriteAllText(temporary,"{\"format\":1,\"enabled\":true}",new UTF8Encoding(false));if(File.Exists(settings))File.Replace(temporary,settings,null);else File.Move(temporary,settings);}
+  static void WriteLocalSettings(string settings,bool enabled=true){NoLinks(settings);Directory.CreateDirectory(Path.GetDirectoryName(settings));string temporary=settings+"."+Guid.NewGuid().ToString("N")+".tmp";File.WriteAllText(temporary,"{\"format\":1,\"enabled\":"+(enabled?"true":"false")+"}",new UTF8Encoding(false));if(File.Exists(settings))File.Replace(temporary,settings,null);else File.Move(temporary,settings);}
   static void VerifyFiles(string root,byte[] bytes){using(var memory=new MemoryStream(bytes))using(var zip=new ZipArchive(memory,ZipArchiveMode.Read))foreach(var entry in zip.Entries){if(String.IsNullOrEmpty(entry.Name))continue;ValidateRelative(entry.FullName);string file=Path.Combine(root,entry.FullName);NoLinks(file);using(var hash=SHA256.Create())using(var source=entry.Open())using(var installed=File.OpenRead(file))if(!Equal(hash.ComputeHash(source),hash.ComputeHash(installed)))throw new InvalidDataException("已安装文件校验失败，请保留目录并排查。");}}
   // An unchanged bundled Node executable can share disk blocks with an older
   // verified installation. It is never modified; every file is verified again
@@ -216,6 +273,8 @@ internal sealed class RuntimeSetup : Form {
       int otherCalls=0;bool rejected=false;try{MoveWithRetry(()=>{otherCalls++;throw new TestMoveException(112);},ms=>{});}catch(IOException){rejected=otherCalls==1;}if(!rejected)throw new Exception("Unrelated error retried");
       string root=InstallAt(parent,false);if(InstallAt(parent,false)!=root)throw new Exception("Repeat installation failed");
       string testSettings=Path.Combine(parent,"private-user","integration.json");WriteLocalSettings(testSettings);WriteLocalSettings(testSettings);var local=new JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(File.ReadAllText(testSettings));if(Convert.ToInt32(local["format"])!=1||!Convert.ToBoolean(local["enabled"]))throw new Exception("Standalone feature setting failed");
+      WriteLocalSettings(testSettings,false);local=new JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(File.ReadAllText(testSettings));if(Convert.ToBoolean(local["enabled"]))throw new Exception("Feature disable failed");
+      WriteLocalSettings(testSettings,true);local=new JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(File.ReadAllText(testSettings));if(!Convert.ToBoolean(local["enabled"]))throw new Exception("Feature re-enable failed");
       string license=Path.Combine(root,"LICENSE");byte[] original=File.ReadAllBytes(license);bool tamperRejected=false;try{File.WriteAllText(license,"test modification");try{InstallAt(parent,false);}catch(InvalidDataException){tamperRejected=true;}}finally{File.WriteAllBytes(license,original);}if(!tamperRejected)throw new Exception("Modified file accepted");
       WriteReport(report,new{ok=true,freshInstall=true,repeatInstall=true,runtimeReused=seeded,standaloneSetting=true,personalPluginRequired=false,transientAccessRetried=true,retriesBounded=true,unrelatedErrorNotRetried=true,modifiedFileRejected=true,originalRestarted=false});return 0;
     }catch(Exception error){WriteReport(report,new{ok=false,error=error.GetType().Name,code=error.HResult,message=error.Message,originalRestarted=false});return 1;}
