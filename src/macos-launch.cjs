@@ -69,6 +69,51 @@ async function prepareCompatibility(info) {
   await checkCompatibility(info.engine, path.join(data, 'Compatibility'));
   atomic(file, JSON.stringify({ key, verified: true }));
 }
+async function restoreActive({ data = platformPaths().data, allowProbe = false } = {}) {
+  const sessions = path.join(data, 'RuntimeSessions'),
+    activeFile = path.join(sessions, 'active.json');
+  let plan, active, ready;
+  try {
+    noLinks(activeFile);
+    active = JSON.parse(fs.readFileSync(activeFile, 'utf8'));
+    plan = sessionPlan(active, sessions);
+    if (
+      plan.format !== 1 ||
+      !path.isAbsolute(plan.appExe) ||
+      !Number.isInteger(plan.guiPid) ||
+      active.guiCreated !== plan.guiCreated ||
+      (!allowProbe && plan.probe)
+    )
+      return null;
+    const file = path.join(path.dirname(active.plan), 'runtime-ready.json');
+    noLinks(file);
+    ready = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+  let identity;
+  try {
+    identity = await host('inspect-process', { pid: plan.guiPid });
+  } catch {
+    return null;
+  }
+  if (identity.path !== plan.appExe || identity.created !== plan.guiCreated) return null;
+  if (ready.guiPid !== plan.guiPid || ready.guiCreated !== plan.guiCreated)
+    throw Error('RUNTIME_ATTACHMENT_UNCONFIRMED');
+  await verifyListener(plan.debugPort, plan.guiPid, plan.appExe, plan.guiCreated);
+  const result = await host('activate', {
+    pid: plan.guiPid,
+    appExe: plan.appExe,
+    created: plan.guiCreated,
+  });
+  return {
+    ok: true,
+    mode: 'existing-original-opened',
+    runtimeVersion: plan.runtimeVersion,
+    guiPid: plan.guiPid,
+    foreground: result.activated,
+  };
+}
 async function launchUnlocked({
   probe = false,
   automatic = null,
@@ -76,6 +121,12 @@ async function launchUnlocked({
   discover = require('./macos-discovery.cjs').discover,
 } = {}) {
   if (process.platform !== 'darwin') throw Error('MACOS_REQUIRED');
+  // The running GUI was signed and verified when this private, birth-bound
+  // session was created. Restoring it must not repeat a full bundle scan.
+  if (!probe) {
+    const restored = await restoreActive();
+    if (restored) return restored;
+  }
   const apps = discover().filter(
     (app) =>
       app.vendorVerified &&
@@ -91,29 +142,6 @@ async function launchUnlocked({
     activeFile = path.join(sessions, 'active.json');
   privateDirectory(data);
   privateDirectory(sessions);
-  let active;
-  try {
-    noLinks(activeFile);
-    active = sessionPlan(JSON.parse(fs.readFileSync(activeFile, 'utf8')), sessions);
-  } catch {}
-  if (active) {
-    let identity;
-    try {
-      identity = await host('inspect-process', { pid: active.guiPid });
-    } catch {}
-    if (identity?.path === info.appExe && identity.created === active.guiCreated) {
-      // A live managed original is retained across upgrades. Never compete for
-      // its profile or restart it merely because components were upgraded.
-      await verifyListener(active.debugPort, active.guiPid, active.appExe, active.guiCreated);
-      if (!probe)
-        await host('activate', {
-          pid: active.guiPid,
-          appExe: active.appExe,
-          created: active.guiCreated,
-        });
-      return { ok: true, mode: 'existing-original-opened', runtimeVersion: active.runtimeVersion };
-    }
-  }
   const stage = path.join(sessions, 'session-' + crypto.randomUUID());
   privateDirectory(stage);
   await prepareCompatibility(info);
@@ -213,6 +241,10 @@ async function launchUnlocked({
       events.includes('"result":"renderer_attached"')
     ) {
       await verifyListener(plan.debugPort, plan.guiPid, plan.appExe, plan.guiCreated);
+      atomic(
+        path.join(stage, 'runtime-ready.json'),
+        JSON.stringify({ guiPid: plan.guiPid, guiCreated: plan.guiCreated }),
+      );
       return {
         ok: true,
         mode: probe ? 'isolated-original-verified' : 'original-runtime-loaded',
@@ -234,7 +266,14 @@ async function launch(options = {}) {
     await lock.release();
   }
 }
-module.exports = { launch, noLinks, privateDirectory, sessionPlan, prepareCompatibility };
+module.exports = {
+  launch,
+  noLinks,
+  privateDirectory,
+  sessionPlan,
+  prepareCompatibility,
+  restoreActive,
+};
 if (require.main === module)
   launch({ probe: process.argv.includes('--probe') })
     .then((result) => console.log(JSON.stringify(result)))

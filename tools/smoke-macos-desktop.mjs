@@ -44,7 +44,7 @@ if (!apps[0].supportedArchitecture) {
   process.exit(0);
 }
 const root = path.join(bundle, 'Contents', 'Resources');
-const { launch } = require('../src/macos-launch.cjs');
+const { launch, restoreActive } = require('../src/macos-launch.cjs');
 const { host } = require('../src/macos-process.cjs');
 const { CdpConnection } = require('../src/runtime-ui.cjs');
 let plan;
@@ -73,6 +73,29 @@ try {
   } finally {
     connection.close();
   }
+  const data = require('../src/platform.cjs').platformPaths().data;
+  const activeFile = path.join(data, 'RuntimeSessions', 'active.json');
+  assert.equal(fs.existsSync(activeFile), false);
+  fs.writeFileSync(activeFile, JSON.stringify({ plan: result.plan, guiCreated: plan.guiCreated }), {
+    flag: 'wx',
+    mode: 0o600,
+  });
+  const measurements = [];
+  try {
+    for (let i = 0; i < 3; i++) {
+      const before = performance.now(),
+        restored = await restoreActive({ data, allowProbe: true });
+      assert.equal(restored.guiPid, plan.guiPid);
+      assert.equal(restored.ok, true);
+      measurements.push(Math.round(performance.now() - before));
+    }
+  } finally {
+    assert.equal(JSON.parse(fs.readFileSync(activeFile, 'utf8')).plan, result.plan);
+    fs.unlinkSync(activeFile);
+  }
+  console.log(
+    JSON.stringify({ existingWindowRestoreMs: measurements, originalGuiPidPreserved: true }),
+  );
   console.log(
     JSON.stringify({
       ok: true,
