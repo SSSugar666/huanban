@@ -70,10 +70,14 @@ function watchPluginState(home, { invalidate, refresh, delay = 150 }) {
     const parts = name.split(/[\\/]/);
     return parts.includes('codex-account-menu') || name === 'cache';
   });
+  // FSEvents can coalesce atomic renames without a usable child filename.
+  // Keep a bounded, unreferenced fallback for the installation fingerprint.
+  const poll=setInterval(changed,1000);poll.unref();
   return {
     close() {
       closed = true;
       clearTimeout(timer);
+      clearInterval(poll);
       for (const watcher of watchers) watcher.close();
     },
   };

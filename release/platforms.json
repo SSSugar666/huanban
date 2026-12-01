@@ -11,12 +11,12 @@
     "macos-arm64": {
       "status": "in-development",
       "extension": null,
-      "stage": "platform-core"
+      "stage": "desktop-validation"
     },
     "macos-x64": {
       "status": "in-development",
       "extension": null,
-      "stage": "platform-core"
+      "stage": "requires-original-x64"
     }
   }
 }

@@ -20,7 +20,6 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: bash install/macos/build-core.sh
       - name: Build Mac development application
         run: bash install/macos/build-app.sh
       - name: Check Mac installation and removal

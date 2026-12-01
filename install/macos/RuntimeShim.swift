@@ -12,6 +12,17 @@ do {
           let appExe = plan["appExe"] as? String else { throw ShimError.rejected }
     var bytes = [CChar](repeating: 0, count: 4096), birth: UInt64 = 0
     let owner = processIdentity(getppid(), &bytes, Int32(bytes.count), &birth) == 1 && String(cString: bytes) == appExe
+    if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true", let events = plan["events"] as? String {
+        let record: [String: Any] = ["action": "shim_owner", "result": owner ? "original" : URL(fileURLWithPath: String(cString: bytes)).lastPathComponent,
+                                    "appServer": CommandLine.arguments.contains("app-server"),
+                                    "startupConfig": CommandLine.arguments.contains("--print-startup-config"), "parentPid": Int(getppid())]
+        if let data = try? JSONSerialization.data(withJSONObject: record),
+           let handle = FileHandle(forWritingAtPath: events) {
+            handle.seekToEndOfFile(); handle.write(data); handle.write(Data("\n".utf8)); try? handle.close()
+        } else if let data = try? JSONSerialization.data(withJSONObject: record) {
+            try? (data + Data("\n".utf8)).write(to: URL(fileURLWithPath: events))
+        }
+    }
     var env = ProcessInfo.processInfo.environment
     env.removeValue(forKey: "NODE_OPTIONS"); env.removeValue(forKey: "NODE_PATH")
     env["CAM_RUNTIME_UI_OWNER"] = owner ? "1" : "0"
