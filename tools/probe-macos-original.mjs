@@ -99,7 +99,8 @@ for (const file of listPackage(archive).filter(
     } catch {}
   }
   for (const name of source.match(/\bCODEX_[A-Z_]+\b/g) || [])
-    if (/CLI|APP_SERVER|RUNTIME/.test(name)) environmentNames.add(name);
+    if (/^CODEX_(?:CLI_PATH$|APP_SERVER_|APP_RUNTIME_|TRACE_APP_SERVER_MANAGER$)/.test(name))
+      environmentNames.add(name);
   findings.cliOverride ||= source.includes('CODEX_CLI_PATH');
   findings.rendererScheme ||= source.includes('app://-');
 }

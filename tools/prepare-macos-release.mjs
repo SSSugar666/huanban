@@ -41,7 +41,19 @@ for (const file of [
 }
 if (!fs.statSync(path.join(app, 'Contents', 'Resources', 'runtime', 'LICENSE')).size)
   throw Error('NODE_LICENSE_REQUIRED');
-run('/usr/bin/hdiutil', ['verify', input]);
+for (let attempt = 0; ; attempt++) {
+  try {
+    run('/usr/bin/hdiutil', ['verify', input]);
+    break;
+  } catch (error) {
+    if (
+      attempt >= 10 ||
+      !/Resource temporarily unavailable|Resource busy/i.test(String(error.stderr || ''))
+    )
+      throw error;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
 const bytes = fs.readFileSync(input);
 if (
   bytes.length < 512 ||

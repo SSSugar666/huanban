@@ -32,7 +32,6 @@ jobs:
       - name: Check Mac installation and removal
         run: bash install/macos/check-disk-image.sh
       - name: Probe official Mac application
-        if: ${{ !cancelled() }}
         run: bash install/macos/probe-original.sh
       - name: Check isolated Mac desktop attachment
         if: ${{ !cancelled() && env.HUANBAN_ORIGINAL_APP != '' }}
