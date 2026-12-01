@@ -170,6 +170,9 @@ async function launchUnlocked({
   }
   atomic(planFile, JSON.stringify(plan));
   const env = { ...process.env, CODEX_CLI_PATH: shim, CAM_RUNTIME_PLAN: planFile };
+  // Keep the adapter owned by this GUI. The shared daemon has a different
+  // lifetime and must not retain an account-menu override after the GUI exits.
+  env.CODEX_APP_SERVER_USE_LOCAL_DAEMON = '0';
   for (const key of ['NODE_OPTIONS', 'NODE_PATH', 'CAM_RUNTIME_UI_OWNER']) delete env[key];
   const args = [
     '--remote-debugging-address=127.0.0.1',

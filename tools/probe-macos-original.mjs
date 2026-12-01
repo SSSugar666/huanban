@@ -3,6 +3,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { listPackage, extractFile } from '@electron/asar';
+import { parse } from 'acorn';
+import { ancestor } from 'acorn-walk';
 const { checkCompatibility } = createRequire(import.meta.url)('../src/compatibility.cjs');
 if (process.platform !== 'darwin') throw Error('MACOS_REQUIRED');
 const [bundle, output] = process.argv.slice(2);
@@ -62,12 +64,40 @@ console.log(
 const archive = path.join(bundle, 'Contents/Resources/app.asar');
 const findings = { cliOverride: false, rendererScheme: false };
 const environmentNames = new Set();
+const transportComparisons = [];
 for (const file of listPackage(archive).filter(
   (p) => /\.(?:c?js|mjs)$/.test(p) && !p.includes('/node_modules/'),
 )) {
   const bytes = extractFile(archive, file.replace(/^\//, ''));
   if (bytes.length > 16 * 1024 * 1024) continue;
   const source = bytes.toString('utf8');
+  if (
+    source.includes('CODEX_APP_SERVER_USE_LOCAL_DAEMON') ||
+    source.includes('CODEX_APP_SERVER_FORCE_CLI')
+  ) {
+    const record = (node, parents) => {
+      const flag = node.type === 'Literal' ? node.value : node.name;
+      if (!['CODEX_APP_SERVER_USE_LOCAL_DAEMON', 'CODEX_APP_SERVER_FORCE_CLI'].includes(flag))
+        return;
+      for (const parent of parents.slice(-5)) {
+        if (parent.type !== 'BinaryExpression') continue;
+        const other =
+          parent.left.type === 'Literal'
+            ? parent.left
+            : parent.right.type === 'Literal'
+              ? parent.right
+              : null;
+        if (other && ['0', '1', 'true', 'false', true, false].includes(other.value))
+          transportComparisons.push({ flag, operator: parent.operator, value: other.value });
+      }
+    };
+    try {
+      ancestor(parse(source, { ecmaVersion: 'latest', sourceType: 'module' }), {
+        Literal: record,
+        Identifier: record,
+      });
+    } catch {}
+  }
   for (const name of source.match(/\bCODEX_[A-Z_]+\b/g) || [])
     if (/CLI|APP_SERVER|RUNTIME/.test(name)) environmentNames.add(name);
   findings.cliOverride ||= source.includes('CODEX_CLI_PATH');
@@ -80,6 +110,7 @@ const runnable =
 const protocol = runnable
   ? await checkCompatibility(engine, path.join(path.dirname(output), 'compatibility'))
   : { skipped: true, reason: 'ORIGINAL_ARCHITECTURE_UNAVAILABLE' };
+const engineVersion = runnable ? run(engine, ['--version']).trim() : null;
 const report = {
   bundleId: info.CFBundleIdentifier,
   version: info.CFBundleShortVersionString,
@@ -87,9 +118,11 @@ const report = {
   team,
   arch,
   engineArch,
+  engineVersion,
   findings,
   protocol,
   environmentNames: [...environmentNames].sort(),
+  transportComparisons,
 };
 fs.writeFileSync(output, JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
 if (runnable && process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_ENV)
