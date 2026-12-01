@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param([string]$OutputDirectory)
 $ErrorActionPreference='Stop'
 $repo=[IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
@@ -9,6 +9,8 @@ $stage=Join-Path $build ('runtime-bundle-'+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage,$OutputDirectory -Force|Out-Null
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $node=(Get-Command node).Source
+$icon=Join-Path $repo 'assets\huanban.ico'
+if(-not(Test-Path -LiteralPath $icon)){throw 'Brand icon missing'}
 if([version]((& $node -p 'process.versions.node').Trim()) -lt [version]'22.22.0'){throw 'Node 22.22+ required'}
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
 $src=Join-Path $stage 'src';$bin=Join-Path $stage 'bin';$runtime=Join-Path $stage 'runtime'
@@ -32,13 +34,13 @@ if($p.ExitCode){throw 'Desktop menu ownership self-test failed'}
 Get-Content -LiteralPath $ownerReport
 & $compiler /nologo /target:exe /platform:x64 /optimize+ /reference:System.Web.Extensions.dll ('/out:'+(Join-Path $bin 'RuntimeAlias.exe')) (Join-Path $PSScriptRoot 'RuntimeAlias.cs')
 if($LASTEXITCODE){throw 'Official alias helper build failed'}
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Management.dll /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll ('/out:'+(Join-Path $bin 'RestartOriginal.exe')) (Join-Path $PSScriptRoot 'RestartOriginal.cs')
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ ('/win32icon:'+$icon) /reference:System.Management.dll /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll ('/out:'+(Join-Path $bin 'RestartOriginal.exe')) (Join-Path $PSScriptRoot 'RestartOriginal.cs')
 if($LASTEXITCODE){throw 'Normal shutdown helper build failed'}
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll ('/out:'+(Join-Path $stage 'CodexAccountMenu.exe')) (Join-Path $PSScriptRoot 'RuntimeLauncher.cs')
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ ('/win32icon:'+$icon) /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll ('/out:'+(Join-Path $stage 'CodexAccountMenu.exe')) (Join-Path $PSScriptRoot 'RuntimeLauncher.cs')
 if($LASTEXITCODE){throw 'Launcher build failed'}
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Web.Extensions.dll /reference:System.Management.dll /reference:System.Windows.Forms.dll ('/out:'+(Join-Path $bin 'RuntimeWatcher.exe')) (Join-Path $PSScriptRoot 'RuntimeWatcher.cs')
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ ('/win32icon:'+$icon) /reference:System.Web.Extensions.dll /reference:System.Management.dll /reference:System.Windows.Forms.dll ('/out:'+(Join-Path $bin 'RuntimeWatcher.exe')) (Join-Path $PSScriptRoot 'RuntimeWatcher.cs')
 if($LASTEXITCODE){throw 'Startup watcher build failed'}
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Web.Extensions.dll /reference:System.Management.dll ('/out:'+(Join-Path $bin 'RuntimeWindow.exe')) (Join-Path $PSScriptRoot 'RuntimeWindow.cs')
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ ('/win32icon:'+$icon) /reference:System.Web.Extensions.dll /reference:System.Management.dll ('/out:'+(Join-Path $bin 'RuntimeWindow.exe')) (Join-Path $PSScriptRoot 'RuntimeWindow.cs')
 if($LASTEXITCODE){throw 'Managed window activation helper build failed'}
 $watchReport=Join-Path $build 'watcher-self-test.json'
 $p=Start-Process -FilePath (Join-Path $bin 'RuntimeWatcher.exe') -ArgumentList @('--self-test',('"'+$watchReport+'"')) -WindowStyle Hidden -PassThru -Wait
@@ -53,7 +55,7 @@ $stream=[IO.File]::Open($zip,[IO.FileMode]::CreateNew)
 try{$archive=[IO.Compression.ZipArchive]::new($stream,[IO.Compression.ZipArchiveMode]::Create,$true);try{foreach($f in Get-ChildItem -LiteralPath $stage -Recurse -File -Force){$name=$f.FullName.Substring($stage.Length+1).Replace('\','/');[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$f.FullName,$name,[IO.Compression.CompressionLevel]::Optimal)|Out-Null}}finally{$archive.Dispose()}}finally{$stream.Dispose()}
 $hash=$zip+'.sha256';[IO.File]::WriteAllText($hash,(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash,[Text.Encoding]::ASCII)
 $setup=Join-Path $OutputDirectory 'CodexAccountMenu-Runtime-preview.exe'
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /reference:Microsoft.CSharp.dll /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll ('/win32manifest:'+(Join-Path $PSScriptRoot 'Setup.manifest')) ('/resource:'+$zip+',Payload.zip') ('/resource:'+$hash+',Payload.sha256') ('/out:'+$setup) (Join-Path $PSScriptRoot 'RuntimeSetup.cs')
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ ('/win32icon:'+$icon) /reference:Microsoft.CSharp.dll /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll ('/win32manifest:'+(Join-Path $PSScriptRoot 'Setup.manifest')) ('/resource:'+$zip+',Payload.zip') ('/resource:'+$hash+',Payload.sha256') ('/out:'+$setup) (Join-Path $PSScriptRoot 'RuntimeSetup.cs')
 if($LASTEXITCODE){throw 'Runtime installer build failed'}
 $result=Join-Path $build 'runtime-setup-self-test.json';$p=Start-Process -FilePath $setup -ArgumentList @('--self-test',('"'+$result+'"')) -WindowStyle Hidden -PassThru -Wait
 if($p.ExitCode){throw 'Runtime installer archive self-test failed'}

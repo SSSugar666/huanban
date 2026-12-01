@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -12,14 +12,14 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
-[assembly: AssemblyTitle("Codex Account Menu Runtime Setup")]
-[assembly: AssemblyProduct("Codex Account Menu")]
+[assembly: AssemblyTitle("换班 · 安装与状态")]
+[assembly: AssemblyProduct("换班")]
 [assembly: AssemblyVersion("0.6.0.0")]
-[assembly: AssemblyFileVersion("0.6.0.14")]
-[assembly: AssemblyInformationalVersion("0.6.0-preview.14")]
+[assembly: AssemblyFileVersion("0.6.0.15")]
+[assembly: AssemblyInformationalVersion("0.6.0-preview.15")]
 
 internal sealed class RuntimeSetup : Form {
-  const string Version="0.6.0-preview.14";
+  const string Version="0.6.0-preview.15";
   [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool CreateHardLink(string file,string existing,IntPtr reserved);
   static bool selfTesting,installOnly;
   Label status=new Label(),heading=new Label(),explanation=new Label();
@@ -44,12 +44,13 @@ internal sealed class RuntimeSetup : Form {
       try {selfTesting=true;var bytes=Payload();using(var memory=new MemoryStream(bytes))using(var zip=new ZipArchive(memory,ZipArchiveMode.Read)){if(zip.GetEntry("bin/RuntimeWindow.exe")==null||zip.GetEntry("bin/RuntimeWatcher.exe")==null||zip.GetEntry("src/auto-start.cjs")==null||zip.GetEntry("src/runtime-launch.cjs")==null||zip.GetEntry("bin/RuntimeShim.exe")==null||zip.GetEntry("bin/RuntimeAlias.exe")==null||zip.GetEntry("bin/RestartOriginal.exe")==null||zip.GetEntry("CodexAccountMenu.exe")==null||zip.GetEntry("runtime/node.exe")==null)throw new Exception("Missing payload");foreach(var entry in zip.Entries)ValidateRelative(entry.FullName);}using(var form=new RuntimeSetup()){form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-32000,-32000);form.ShowInTaskbar=false;form.Opacity=0;form.Show();Application.DoEvents();using(var bitmap=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));bitmap.Save(Path.ChangeExtension(Path.GetFullPath(args[1]),".png"));}form.busy=false;}File.WriteAllText(args[1],"{\"verified\":true,\"version\":\""+Version+"\",\"originalChanged\":false}");return 0;}catch{return 1;}
     }
     try{using(var form=new RuntimeSetup())Application.Run(form);return 0;}
-    catch(Exception error){try{WriteReport(SetupReport(),new{ok=false,installed=false,error=error.GetType().Name,code=error.HResult});}catch{}MessageBox.Show("安装程序未能完成。\r\n错误码："+(error.HResult&0xffff)+"\r\n记录位置："+SetupReport(),"Codex 账号菜单安装",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}
+    catch(Exception error){try{WriteReport(SetupReport(),new{ok=false,installed=false,error=error.GetType().Name,code=error.HResult});}catch{}MessageBox.Show("安装程序未能完成。\r\n错误码："+(error.HResult&0xffff)+"\r\n记录位置："+SetupReport(),"换班 · 安装",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}
   }
   RuntimeSetup() {
+    Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     Text="换班 · 安装与状态";ClientSize=new Size(540,382);Font=new Font("Microsoft YaHei UI",9F);StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;BackColor=Color.White;
     heading.Text="换班";heading.Font=new Font(Font.FontFamily,21F,FontStyle.Bold);heading.Location=new Point(24,20);heading.Size=new Size(490,44);Controls.Add(heading);
-    explanation.Text="ChatGPT 头像账号菜单\r\n安装一次，后台辅助程序随当前用户登录启动。";explanation.Location=new Point(26,76);explanation.Size=new Size(490,48);explanation.ForeColor=Color.DimGray;Controls.Add(explanation);
+    explanation.Text="Codex 账号切换\r\n安装一次，后台辅助程序随当前用户登录启动。";explanation.Location=new Point(26,76);explanation.Size=new Size(490,48);explanation.ForeColor=Color.DimGray;Controls.Add(explanation);
     status.Location=new Point(26,143);status.Size=new Size(490,108);status.Text="正在检查安装状态…";Controls.Add(status);
     progress.Location=new Point(26,263);progress.Size=new Size(488,5);progress.Style=ProgressBarStyle.Marquee;Controls.Add(progress);
     open.Text="打开 ChatGPT";open.Location=new Point(26,326);open.Size=new Size(130,32);open.Visible=false;open.Click+=async delegate{await OpenInstalled();};Controls.Add(open);
@@ -231,11 +232,17 @@ internal sealed class RuntimeSetup : Form {
       using(var key=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))key.SetValue("CodexAccountMenu","\""+watcher+"\"");
       if(!installOnly)using(Process.Start(new ProcessStartInfo(watcher){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root})){}
     }
-    string desktop=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),shortcut=Path.Combine(desktop,"Codex（头像账号菜单）.lnk");
+    string desktop=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),shortcut=Path.Combine(desktop,"换班.lnk");
     if(createShortcut) {
       Type shellType=Type.GetTypeFromProgID("WScript.Shell");dynamic shell=Activator.CreateInstance(shellType);dynamic link=shell.CreateShortcut(shortcut);
       if(File.Exists(shortcut)){string existing=Path.GetFullPath((string)link.TargetPath);if(Path.GetFileName(existing)!="CodexAccountMenu.exe"||!String.Equals(Path.GetDirectoryName(Path.GetDirectoryName(existing)),parent,StringComparison.OrdinalIgnoreCase))return root;}
-      link.TargetPath=Path.Combine(root,"CodexAccountMenu.exe");link.WorkingDirectory=root;link.Description="通过本地控制桥打开已安装的原版 Codex";link.Save();
+      link.TargetPath=Path.Combine(root,"CodexAccountMenu.exe");link.WorkingDirectory=root;link.IconLocation=Path.Combine(root,"CodexAccountMenu.exe")+",0";link.Description="换班 · Codex 账号切换";link.Save();
+      // Migrate only this product's owned legacy shortcut; leave other links alone.
+      string legacy=Path.Combine(desktop,"Codex（头像账号菜单）.lnk");
+      if(File.Exists(legacy)){
+        dynamic old=shell.CreateShortcut(legacy);string target=Path.GetFullPath((string)old.TargetPath);
+        if(Path.GetFileName(target)=="CodexAccountMenu.exe"&&String.Equals(Path.GetDirectoryName(Path.GetDirectoryName(target)),parent,StringComparison.OrdinalIgnoreCase))File.Delete(legacy);
+      }
     }
     return root;
   }

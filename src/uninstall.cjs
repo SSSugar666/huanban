@@ -34,8 +34,10 @@ try{
     Remove-Item -LiteralPath $expected -Recurse -Force
   }
   $desktop=if($testMode){Join-Path $env:LOCALAPPDATA 'Desktop'}else{[Environment]::GetFolderPath('DesktopDirectory')}
-  $shortcut=Join-Path $desktop 'Codex（头像账号菜单）.lnk'
-  if(Test-Path -LiteralPath $shortcut){$shell=New-Object -ComObject WScript.Shell;$link=$shell.CreateShortcut($shortcut);if($link.TargetPath.StartsWith($expected+'\',[StringComparison]::OrdinalIgnoreCase)){Remove-Item -LiteralPath $shortcut}}
+  foreach($name in @('换班.lnk','Codex（头像账号菜单）.lnk')){
+    $shortcut=Join-Path $desktop $name
+    if(Test-Path -LiteralPath $shortcut){$shell=New-Object -ComObject WScript.Shell;$link=$shell.CreateShortcut($shortcut);if($link.TargetPath.StartsWith($expected+'\',[StringComparison]::OrdinalIgnoreCase)){Remove-Item -LiteralPath $shortcut}}
+  }
   $registry='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CodexAccountMenu'
   if(-not$testMode-and(Test-Path -LiteralPath $registry)){$entry=Get-ItemProperty -LiteralPath $registry;if([IO.Path]::GetFullPath($entry.InstallLocation)-eq$expected){Remove-Item -LiteralPath $registry}}
   [IO.File]::WriteAllText($p.report,'{"ok":true,"componentsRemoved":true,"encryptedAccountsRetained":true}')

@@ -7,6 +7,8 @@ using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyTitle("换班") ]
+[assembly: System.Reflection.AssemblyProduct("换班 · Codex 账号切换") ]
 internal static class RuntimeLauncher {
   [STAThread] static int Main(string[] args) {
     string root=AppDomain.CurrentDomain.BaseDirectory;
@@ -28,12 +30,12 @@ internal static class RuntimeLauncher {
             if(p.ExitCode!=0&&!automatic) {
               string code="UNKNOWN";try{var r=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(output.Result);code=(string)r["code"];}catch{}
               string text=code=="NORMAL_RESTART_DECLINED"?"原版没有接受正常关闭。请先完成任务并正常退出，再打开此入口。":code.StartsWith("MANAGED_WINDOW_")||code=="MANAGED_SESSION_UNCONFIRMED"?"后台原版窗口未能正常恢复，已停止接入，未启动第二个窗口。请从原版托盘菜单正常退出后再打开。":(code=="ORIGINAL_EXIT_UNCONFIRMED"||code=="ORIGINAL_HOST_EXIT_UNCONFIRMED")?"原版尚未完全退出，已停止启动新实例。请稍候正常打开原版。":code=="CODEX_VERSION_INCOMPATIBLE"?"当前 Codex 的原生账号接口未通过兼容性检查，已停止接入。":"原版接入尚未确认完成。原程序文件没有改动，请保留启动记录供排查。";
-              MessageBox.Show(text+"\r\n错误码："+code,"Codex 头像菜单",MessageBoxButtons.OK,MessageBoxIcon.Information);
+              MessageBox.Show(text+"\r\n错误码："+code,"换班",MessageBoxButtons.OK,MessageBoxIcon.Information);
             }
             return p.ExitCode;
           }
         } finally {mutex.ReleaseMutex();}
       }
-    } catch { if(!automatic)MessageBox.Show("接入程序未能启动。请检查安装目录和原版 Codex。","Codex 头像菜单");return 1; }
+    } catch { if(!automatic)MessageBox.Show("接入程序未能启动。请检查安装目录和原版 Codex。","换班");return 1; }
   }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0-preview.15
+
+- Give 换班 a custom monochrome icon: overlapping code windows with a terminal mark, supplied as editable SVG and multi-resolution Windows ICO.
+- Embed the icon in the installer and companion launchers, use it in the status window, and set an explicit shortcut icon. Rename the owned desktop entry to 换班 and migrate only this tool's old shortcut.
+- Remove either owned shortcut name during uninstall; retain unrelated desktop entries. Keep internal component paths stable for upgrades.
+
 ## 0.6.0-preview.14
 
 - Add Stop and exit to the installation/status window: disable account controls, remove only this tool's owned login startup entry, and wait for the companion to exit cooperatively. Preserve the original window and encrypted accounts.
