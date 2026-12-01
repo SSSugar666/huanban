@@ -45,6 +45,12 @@ function enable(){
   const paths=locations();ownedBundle(paths.bundle);
   privateDirectory(path.dirname(paths.agent));noLinks(paths.agent);
   unloadAgent();atomic(paths.agent,agentPlist(paths.root));settings(true);
+  execFileSync('/usr/bin/plutil',['-lint',paths.agent],{stdio:'ignore',timeout:3000});
+  if(process.env.GITHUB_ACTIONS==='true'){
+    for(const args of [['print','gui/'+process.getuid()],['print-disabled','gui/'+process.getuid()]]){
+      try{const value=launchctl(args);console.error(JSON.stringify({launchctlCheck:args[0],detail:args[0]==='print-disabled'?value.slice(0,2000):value.split('\n').slice(0,8).join('\n')}))}catch{}
+    }
+  }
   try{launchctl(['bootstrap','gui/'+process.getuid(),paths.agent])}
   catch(error){settings(false);throw error}
   return status();

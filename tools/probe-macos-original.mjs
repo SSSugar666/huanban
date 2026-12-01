@@ -25,8 +25,10 @@ function scan(dir,depth=0){
 }
 scan(resources);
 console.log(JSON.stringify({bundleId:info.CFBundleIdentifier,version:info.CFBundleShortVersionString,resources:fs.readdirSync(resources),engineCandidates:candidates.map(file=>path.relative(bundle,file))}));
-if(candidates.length!==1)throw Error('ORIGINAL_ENGINE_PATH_UNCONFIRMED');
-const engine=candidates[0];
+// The signed bundle contains code-mode and voice hosts as well as two CLI
+// entry points. Probe the real CLI inside its signed nested application.
+const engine=path.join(resources,'codex-cli','CodexCLI.app','Contents','MacOS','codex');
+if(!candidates.includes(engine))throw Error('ORIGINAL_ENGINE_PATH_UNCONFIRMED');
 // codesign writes certificate metadata to stderr even on success.
 const {spawnSync}=await import('node:child_process');
 const signature=spawnSync('/usr/bin/codesign',['-dv','--verbose=4',bundle],{encoding:'utf8'}).stderr;
