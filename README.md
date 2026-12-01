@@ -12,8 +12,8 @@
 | 平台 | 状态 | 安装包 |
 | --- | --- | --- |
 | Windows x64 | 预览版 | [EXE 与校验文件](https://github.com/SSSugar666/huanban/releases/tag/v0.6.0-preview.19) |
-| macOS · Apple Silicon | 尚未适配 | 暂无 |
-| macOS · Intel | 尚未适配 | 暂无 |
+| macOS · Apple Silicon | 基础模块适配中 | [进度](docs/CROSS-PLATFORM.md)，暂无安装包 |
+| macOS · Intel | 基础模块适配中 | [进度](docs/CROSS-PLATFORM.md)，暂无安装包 |
 | Windows ARM64 / Linux | 尚未适配 | 暂无 |
 
 当前验证对象为 Windows 商店包 `26.1120.6357.0`，引擎 `0.171.0-alpha.13.2`。原版在开始菜单中显示为 **ChatGPT**。其他版本须通过本机兼容性检查，不能据此视为完整兼容。详见[支持范围](docs/COMPATIBILITY.md)。

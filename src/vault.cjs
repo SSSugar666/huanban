@@ -4,6 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { NativeRpc } = require('./rpc.cjs');
+const {platformPaths}=require('./platform.cjs');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let nativeAccountProvider;
 function setNativeAccountProvider(provider){nativeAccountProvider=provider;}
@@ -13,7 +14,7 @@ function root() {
   return path.resolve(process.env.CAM_DATA_DIR);
 }
 function publicVersion() {
-  try { const info=fs.statSync(path.join(root(),'accounts.dpapi'),{bigint:true});return info.ino+':'+info.mtimeNs+':'+info.size; }
+  try { const info=fs.statSync(path.join(root(),platformPaths().vault),{bigint:true});return info.ino+':'+info.mtimeNs+':'+info.size; }
   catch(error){if(error.code==='ENOENT')return 'empty';throw error;}
 }
 function atomic(file, data) {
@@ -32,10 +33,11 @@ function atomic(file, data) {
   }
 }
 function crypt(operation, data) {
-  if (process.platform !== 'win32') return Promise.reject(Error('WINDOWS_REQUIRED'));
+  if (!['win32','darwin'].includes(process.platform)) return Promise.reject(Error('PLATFORM_NOT_IMPLEMENTED'));
   return new Promise((resolve, reject) => {
-    const helper = path.join(__dirname, '..', 'bin', 'VaultCrypt.exe');
+    const helper = path.join(__dirname, '..', 'bin', platformPaths().vaultHelper);
     const nativeHelper = fs.existsSync(helper);
+    if(process.platform==='darwin'&&!nativeHelper)return reject(Error('VAULT_UNAVAILABLE'));
     const proc = spawn(
       nativeHelper ? helper : 'powershell.exe',
       nativeHelper ? [] : [
@@ -82,7 +84,7 @@ function crypt(operation, data) {
   });
 }
 async function read() {
-  const file = path.join(root(), 'accounts.dpapi');
+  const file = path.join(root(), platformPaths().vault);
   if (!fs.existsSync(file)) return { version: 1, activeId: null, uncertain: false, accounts: [] };
   const raw = fs.readFileSync(file);
   if (raw.length > 8 * 1024 * 1024) throw Error('VAULT_TOO_LARGE');
@@ -100,7 +102,7 @@ async function read() {
 async function save(value) {
   const raw = Buffer.from(JSON.stringify(value));
   try {
-    atomic(path.join(root(), 'accounts.dpapi'), await crypt('protect', raw));
+    atomic(path.join(root(), platformPaths().vault), await crypt('protect', raw));
   } finally {
     raw.fill(0);
   }

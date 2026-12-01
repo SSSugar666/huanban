@@ -3,10 +3,28 @@
   "product": "Huanban",
   "repository": "https://github.com/SSSugar666/huanban",
   "targets": {
-    "windows-x64": { "status": "preview", "extension": ".exe", "machine": 34404 },
-    "windows-arm64": { "status": "unimplemented", "extension": null },
-    "macos-arm64": { "status": "unimplemented", "extension": null },
-    "macos-x64": { "status": "unimplemented", "extension": null },
-    "linux-x64": { "status": "unimplemented", "extension": null }
+    "windows-x64": {
+      "status": "preview",
+      "extension": ".exe",
+      "machine": 34404
+    },
+    "windows-arm64": {
+      "status": "unimplemented",
+      "extension": null
+    },
+    "macos-arm64": {
+      "status": "in-development",
+      "extension": null,
+      "stage": "platform-core"
+    },
+    "macos-x64": {
+      "status": "in-development",
+      "extension": null,
+      "stage": "platform-core"
+    },
+    "linux-x64": {
+      "status": "unimplemented",
+      "extension": null
+    }
   }
 }

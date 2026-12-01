@@ -16,7 +16,7 @@ function fixture() {
 }
 test('opening waits for shell result and keeps OAuth query out of command text', async () => {
   const f=fixture();let done=false;
-  const opening=openLogin(official,{spawnProcess:f.spawnProcess}).then(()=>done=true);
+  const opening=openLogin(official,{platform:'win32',spawnProcess:f.spawnProcess}).then(()=>done=true);
   f.child.emit('spawn');await Promise.resolve();assert.equal(done,false);
   assert.equal(f.recorded.input,official);assert.ok(!f.recorded.args.join(' ').includes('synthetic'));
   const script=Buffer.from(f.recorded.args.at(-1),'base64').toString('utf16le');
@@ -24,11 +24,19 @@ test('opening waits for shell result and keeps OAuth query out of command text',
   f.child.emit('close',0);await opening;assert.equal(done,true);
 });
 test('a spawned helper with a failed Windows shell dispatch is reported as failure', async () => {
-  const f=fixture();const opening=openLogin(official,{spawnProcess:f.spawnProcess});
+  const f=fixture();const opening=openLogin(official,{platform:'win32',spawnProcess:f.spawnProcess});
   f.child.emit('spawn');f.child.emit('close',1);
   await assert.rejects(opening,/BROWSER_OPEN_FAILED/);
 });
 test('a stalled shell helper times out and only terminates its own helper', async () => {
-  const f=fixture();await assert.rejects(openLogin(official,{spawnProcess:f.spawnProcess,timeout:10}),/BROWSER_OPEN_FAILED/);
+  const f=fixture();await assert.rejects(openLogin(official,{platform:'win32',spawnProcess:f.spawnProcess,timeout:10}),/BROWSER_OPEN_FAILED/);
   assert.equal(f.recorded.killed,true);
+});
+
+test('macOS opens the validated authorization URL without a shell',async()=>{
+ const f=fixture();const opening=openLogin(official,{platform:'darwin',spawnProcess:f.spawnProcess});
+ assert.equal(f.recorded.exe,'/usr/bin/open');assert.deepEqual(f.recorded.args,[official]);
+ assert.equal(f.recorded.options.shell,undefined);f.child.emit('close',0);await opening;
+ const failed=fixture();const rejected=openLogin(official,{platform:'darwin',spawnProcess:failed.spawnProcess});
+ failed.child.emit('close',1);await assert.rejects(rejected,/BROWSER_OPEN_FAILED/);
 });

@@ -16,6 +16,8 @@
 
 ## Removal
 
+Development macOS code uses a Keychain-held symmetric key and AES-GCM sealed files. CI checks use a disposable test Keychain and synthetic plaintext. This is a platform-core implementation, not a verified desktop integration. Application discovery is read-only and explicitly does not treat a valid code signature as verified OpenAI provenance. No Mac installer is published yet.
+
 Windows Installed Apps invokes the installed launcher in uninstall mode. It requests normal shutdown using Restart Manager and stops if refused. A separate current-user worker waits for the launcher and runtime processes to exit, validates the exact component root and reparse boundaries, then removes this project's component files, owned shortcut and uninstall registration. It does not delete unrelated applications or the original package. Encrypted account data and local diagnostics remain in the user data directory by default. Removal is not a service-side token revocation.
 
 The cleanup worker has been tested against an isolated disposable installation tree. Tests do not uninstall the user's active original app. A clean-Home protocol test is not a second physical Windows-machine test. Real two-account end-to-end model use, expiry refresh, multi-window behavior and different supported package revisions remain to be validated.

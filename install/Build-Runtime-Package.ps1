@@ -16,7 +16,7 @@ if([version]((& $node -p 'process.versions.node').Trim()) -lt [version]'22.22.0'
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
 $src=Join-Path $stage 'src';$bin=Join-Path $stage 'bin';$runtime=Join-Path $stage 'runtime'
 New-Item -ItemType Directory -Path $src,$bin,$runtime|Out-Null
-foreach($name in @('runtime-launch.cjs','auto-start.cjs','window-state.cjs','runtime-entry.cjs','runtime-relay.cjs','runtime-service.cjs','runtime-ui.cjs','login-browser.cjs','usage.cjs','controller.cjs','vault.cjs','rpc.cjs','plugin-gate.cjs','plugin-watch.cjs','local-gate.cjs','native-account.cjs','compatibility.cjs','uninstall.cjs','menu.js','dpapi.ps1')){Copy-Item -LiteralPath (Join-Path $repo ('src\'+$name)) -Destination $src}
+foreach($name in @('platform.cjs','runtime-launch.cjs','auto-start.cjs','window-state.cjs','runtime-entry.cjs','runtime-relay.cjs','runtime-service.cjs','runtime-ui.cjs','login-browser.cjs','usage.cjs','controller.cjs','vault.cjs','rpc.cjs','plugin-gate.cjs','plugin-watch.cjs','local-gate.cjs','native-account.cjs','compatibility.cjs','uninstall.cjs','menu.js','dpapi.ps1')){Copy-Item -LiteralPath (Join-Path $repo ('src\'+$name)) -Destination $src}
 Copy-Item -LiteralPath $node -Destination (Join-Path $runtime 'node.exe')
 $version=(& $node -p 'process.versions.node').Trim()
 Invoke-WebRequest -Uri ('https://raw.githubusercontent.com/nodejs/node/v'+$version+'/LICENSE') -UseBasicParsing -OutFile (Join-Path $runtime 'LICENSE') -TimeoutSec 30
