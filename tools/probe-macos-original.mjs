@@ -1,0 +1,37 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {createRequire} from 'node:module';
+import {listPackage,extractFile} from '@electron/asar';
+const {checkCompatibility}=createRequire(import.meta.url)('../src/compatibility.cjs');
+if(process.platform!=='darwin')throw Error('MACOS_REQUIRED');
+const [bundle,output]=process.argv.slice(2);
+if(!bundle||!output)throw Error('PROBE_ARGUMENTS_REQUIRED');
+const run=(exe,args)=>execFileSync(exe,args,{encoding:'utf8',timeout:20000,maxBuffer:1024*1024});
+execFileSync('/usr/bin/codesign',['--verify','--deep','--strict',bundle]);
+const info=JSON.parse(run('/usr/bin/plutil',['-convert','json','-o','-',path.join(bundle,'Contents/Info.plist')]));
+if(!info.CFBundleExecutable||/[\\/]/.test(info.CFBundleExecutable))throw Error('INVALID_EXECUTABLE');
+const exe=path.join(bundle,'Contents/MacOS',info.CFBundleExecutable);
+const engine=path.join(bundle,'Contents/Resources/codex');
+const signing=execFileSync('/usr/bin/codesign',['-dv','--verbose=4',bundle],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
+// codesign writes certificate metadata to stderr even on success.
+const {spawnSync}=await import('node:child_process');
+const signature=spawnSync('/usr/bin/codesign',['-dv','--verbose=4',bundle],{encoding:'utf8'}).stderr;
+const team=signature.match(/^TeamIdentifier=(.+)$/m)?.[1];
+if(!team||team==='not set')throw Error('DEVELOPER_TEAM_REQUIRED');
+const arch=run('/usr/bin/lipo',['-archs',exe]).trim();
+const engineArch=run('/usr/bin/lipo',['-archs',engine]).trim();
+const archive=path.join(bundle,'Contents/Resources/app.asar');
+const findings={cliOverride:false,rendererScheme:false};
+for(const file of listPackage(archive).filter(p=>/\.(?:c?js|mjs)$/.test(p)&&!p.includes('/node_modules/'))){
+ const bytes=extractFile(archive,file.replace(/^\//,''));
+ if(bytes.length>16*1024*1024)continue;
+ const source=bytes.toString('utf8');
+ findings.cliOverride ||= source.includes('CODEX_CLI_PATH');
+ findings.rendererScheme ||= source.includes('app://-');
+}
+if(!findings.cliOverride||!findings.rendererScheme)throw Error('DESKTOP_CONTRACT_MISSING');
+const protocol=await checkCompatibility(engine,path.join(path.dirname(output),'compatibility'));
+const report={bundleId:info.CFBundleIdentifier,version:info.CFBundleShortVersionString,executable:info.CFBundleExecutable,team,arch,engineArch,findings,protocol};
+fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n',{mode:0o600});
+console.log(JSON.stringify(report));
