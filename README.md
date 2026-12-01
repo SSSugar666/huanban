@@ -5,7 +5,7 @@
 <h1 align="center">换班 · Huanban</h1>
 <p align="center">在 Codex 的头像菜单里，管理和切换账号。</p>
 <p align="center">
-  <a href="https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.19/Huanban-0.6.0-preview.19-windows-x64.exe"><strong>下载 Windows 安装包</strong></a> ·
+  <a href="https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.20/Huanban-0.6.0-preview.20-windows-x64.exe"><strong>下载 Windows 安装包</strong></a> ·
   <a href="docs/INSTALL.md">使用指南</a> ·
   <a href="docs/CROSS-PLATFORM.md">平台适配</a> ·
   <a href="https://github.com/SSSugar666/huanban/issues">问题反馈</a>
@@ -17,13 +17,13 @@
 
 换班是 Codex 桌面端的社区账号管理工具。在原有头像菜单中添加账号、手动切换，查看各账号的 5 小时与每周额度。日常操作留在原版界面，桌面入口用于查看状态和启停功能。
 
-> 当前发布版本为 **0.6.0-preview.19**，仅提供 **Windows x64 预览版**。本项目非 OpenAI 官方产品，依赖原版内部接口。
+> 当前发布版本为 **0.6.0-preview.20**，仅提供 **Windows x64 预览版**。本项目非 OpenAI 官方产品，依赖原版内部接口。
 
 ## 下载安装
 
-**[下载 Windows x64 安装包（EXE，约 38 MB）](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.19/Huanban-0.6.0-preview.19-windows-x64.exe)**
+**[下载 Windows x64 安装包（EXE，约 38 MB）](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.20/Huanban-0.6.0-preview.20-windows-x64.exe)**
 
-[备用下载：Gitee](https://gitee.com/sssugar0310/codex-account-menu/releases/download/v0.6.0-preview.19/Huanban-0.6.0-preview.19-windows-x64.exe) · [SHA256 校验文件](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.19/Huanban-0.6.0-preview.19-windows-x64.exe.sha256) · [完整发布说明](https://github.com/SSSugar666/huanban/releases/tag/v0.6.0-preview.19)
+[备用下载：Gitee](https://gitee.com/sssugar0310/codex-account-menu/releases/download/v0.6.0-preview.20/Huanban-0.6.0-preview.20-windows-x64.exe) · [SHA256 校验文件](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.20/Huanban-0.6.0-preview.20-windows-x64.exe.sha256) · [完整发布说明](https://github.com/SSSugar666/huanban/releases/tag/v0.6.0-preview.20)
 
 | 系统与架构 | 支持状态 | 安装包 |
 | :--- | :--- | :--- |
