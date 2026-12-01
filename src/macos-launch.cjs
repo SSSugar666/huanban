@@ -18,6 +18,15 @@ function sessionPlan(active,sessions){
   noLinks(active.plan);return JSON.parse(fs.readFileSync(active.plan,'utf8'));
 }
 async function choosePort(){const server=net.createServer();await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port}
+async function prepareCompatibility(info){
+  const data=platformPaths().data;privateDirectory(data);
+  const file=path.join(data,'macos-compatibility.json'),engine=fs.statSync(info.engine);
+  const key=JSON.stringify({version:require('../package.json').version,engine:info.engine,size:engine.size,mtime:engine.mtimeMs});
+  let cached;try{noLinks(file);cached=JSON.parse(fs.readFileSync(file,'utf8'))}catch{}
+  if(cached?.key===key&&cached?.verified===true)return;
+  await checkCompatibility(info.engine,path.join(data,'Compatibility'));
+  atomic(file,JSON.stringify({key,verified:true}));
+}
 async function launchUnlocked({probe=false,automatic=null,root=path.resolve(__dirname,'..'),discover=require('./macos-discovery.cjs').discover}={}){
   if(process.platform!=='darwin')throw Error('MACOS_REQUIRED');
   const apps=discover().filter(app=>app.vendorVerified&&app.enginePresent&&app.appExecutablePresent&&app.supportedArchitecture);
@@ -37,14 +46,7 @@ async function launchUnlocked({probe=false,automatic=null,root=path.resolve(__di
     }
   }
   const stage=path.join(sessions,'session-'+crypto.randomUUID());privateDirectory(stage);
-  const compatibilityFile=path.join(data,'macos-compatibility.json');
-  const engineInfo=fs.statSync(info.engine);
-  const key=JSON.stringify({version:require('../package.json').version,engine:info.engine,size:engineInfo.size,mtime:engineInfo.mtimeMs});
-  let cached;try{noLinks(compatibilityFile);cached=JSON.parse(fs.readFileSync(compatibilityFile,'utf8'))}catch{}
-  if(cached?.key!==key||cached?.verified!==true){
-    await checkCompatibility(info.engine,path.join(stage,'Compatibility'));
-    atomic(compatibilityFile,JSON.stringify({key,verified:true}));
-  }
+  await prepareCompatibility(info);
   const inventory=await host('inventory',{appExe:info.appExe});
   if(inventory.processes.length){
     if(probe)throw Error('ORIGINAL_ALREADY_RUNNING');
@@ -96,5 +98,5 @@ async function launch(options={}){
   const lock=await acquireLock(path.join(data,'launch.lock'),options);
   try{return await launchUnlocked(options)}finally{await lock.release()}
 }
-module.exports={launch,noLinks,privateDirectory,sessionPlan};
+module.exports={launch,noLinks,privateDirectory,sessionPlan,prepareCompatibility};
 if(require.main===module)launch({probe:process.argv.includes('--probe')}).then(result=>console.log(JSON.stringify(result))).catch(error=>{console.log(JSON.stringify({ok:false,code:error.message}));process.exitCode=1});

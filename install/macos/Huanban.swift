@@ -91,6 +91,16 @@ final class HuanbanApp: NSObject, NSApplicationDelegate {
         let action = !installed || updateAvailable ? "--install" : enabled ? "--open" : "--enable"
         state.stringValue = action == "--open" ? "正在打开…" : "正在处理…"
         command(action) { result in
+            if result["ok"] as? Bool == true && action == "--install" {
+                let destination = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/Huanban.app")
+                if Bundle.main.bundleURL.standardizedFileURL != destination.standardizedFileURL {
+                    let config = NSWorkspace.OpenConfiguration(); config.createsNewApplicationInstance = true
+                    NSWorkspace.shared.openApplication(at: destination, configuration: config) { _, error in
+                        DispatchQueue.main.async { if error == nil { NSApp.terminate(nil) } else { self.show(result) } }
+                    }
+                    return
+                }
+            }
             if result["ok"] as? Bool == true && action == "--open" { self.refresh() } else { self.show(result) }
         }
     }

@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cryp
 const {execFileSync}=require('node:child_process');
 const {platformPaths}=require('./platform.cjs');
 const {atomic}=require('./vault.cjs');
-const {noLinks,privateDirectory,launch}=require('./macos-launch.cjs');
+const {noLinks,privateDirectory,launch,prepareCompatibility}=require('./macos-launch.cjs');
 const {host}=require('./macos-process.cjs');
 const {registerAgent}=require('./macos-agent.cjs');
 const label='community.huanban.companion';
@@ -114,7 +114,11 @@ async function watch(){
   while(!stopped){
     if(!await gate.refresh())return;
     try{
-      if(Date.now()>=nextDiscovery){cachedApps=require('./macos-discovery.cjs').discover().filter(app=>app.vendorVerified&&app.supportedArchitecture);nextDiscovery=Date.now()+30000;}
+      if(Date.now()>=nextDiscovery){
+        cachedApps=require('./macos-discovery.cjs').discover().filter(app=>app.vendorVerified&&app.supportedArchitecture);
+        nextDiscovery=Date.now()+30000;
+        if(cachedApps.length===1)await prepareCompatibility(cachedApps[0]);
+      }
       const apps=cachedApps;
       if(apps.length===1){
         const {processes}=await host('inventory',{appExe:apps[0].appExe});
