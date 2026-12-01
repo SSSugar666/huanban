@@ -1,0 +1,34 @@
+name: 问题反馈
+description: 安装、菜单、登录或切换问题
+body:
+  - type: markdown
+    attributes:
+      value: 请提供版本、复现步骤和错误码。不要上传账号文件、令牌或未经检查的原始日志。
+  - type: input
+    id: version
+    attributes:
+      label: 换班版本
+      placeholder: 0.6.0-preview.17
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: 系统与原版应用版本
+      placeholder: Windows 11 x64 / 商店包版本
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤与实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+  - type: textarea
+    id: error
+    attributes:
+      label: 错误码或已脱敏截图

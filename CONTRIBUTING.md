@@ -14,6 +14,11 @@ Do not add account sharing, silent switching, request routing or credential expo
    `docs/COMPATIBILITY.md`. Do not turn a static pass into an end-to-end claim.
 5. Run `git diff --check` and review every staged file before publishing.
 
+Windows CI runs unit tests, the packaged installer checks and release-file
+validation. It does not install the official desktop app or validate real-account
+switching. Platform support and publication rules are defined in
+`release/platforms.json` and `docs/RELEASING.md`.
+
 Never commit `.build`, `node_modules`, official binaries/archives, actual accounts,
 real conversations, local logs, screenshots with private information or credential
 backups. Source releases must remain independently rebuildable and contain only

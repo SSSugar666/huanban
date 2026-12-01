@@ -10,7 +10,7 @@ NativeAccountSource keeps a stable profile reference for the original login. Its
 
 The older cloud-plugin gate remains for historical 0.5 plans only. New 0.6 plans select local gating explicitly. The original client's identity notifications continue to reset its own conversation caches.
 
-## Current: 0.5 runtime integration
+## Runtime transport (introduced in 0.5)
 
 ```mermaid
 flowchart LR
@@ -30,7 +30,7 @@ The GUI opens a random loopback-only debug listener. Attachment verifies the exa
 
 The loopback debugger is a material local attack surface. It is not authenticated isolation from other local users or malware; it is never bound to an external interface and no permissive origin flag is added. A native alias helper restricts inherited handles to NUL so the original GUI cannot retain installer result pipes. Original program hashes and vendor signatures stay intact.
 
-The existing plugin inventory gate controls UI and new actions. A separate original-home metadata helper retains the original account's plugin context when the primary backend selects an external account. Current-identity refresh can finish after the feature is disabled. On a failed attachment no last-account restore is dispatched.
+Current 0.6 sessions use the local feature gate described above. Only historical 0.5 plans use the plugin inventory gate and original-home metadata helper. Current-identity refresh can finish after the feature is disabled. On a failed attachment no last-account restore is dispatched.
 
 ## Historical copy / in-place architecture (0.1–0.4)
 

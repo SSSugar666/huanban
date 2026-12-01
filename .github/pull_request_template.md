@@ -1,7 +1,7 @@
-Describe the concrete problem and resulting behavior.
+## 改动
 
-Validation:
+描述触发条件、原有问题和改后的行为。
 
-- [ ] Meaningful tests pass
-- [ ] Compatibility evidence identifies the actual completed layers
-- [ ] No accounts, tokens, logs, conversations or official binaries are included
+## 验证
+
+列出实际运行的检查，以及未覆盖的平台和场景。涉及认证、并发或接入协议时，说明凭证与任务保护边界。
