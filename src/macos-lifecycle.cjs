@@ -5,6 +5,7 @@ const {platformPaths}=require('./platform.cjs');
 const {atomic}=require('./vault.cjs');
 const {noLinks,privateDirectory,launch}=require('./macos-launch.cjs');
 const {host}=require('./macos-process.cjs');
+const {registerAgent}=require('./macos-agent.cjs');
 const label='community.huanban.companion';
 const sourceRoot=path.resolve(__dirname,'..');
 function locations(home=os.homedir()){
@@ -33,25 +34,26 @@ function launchctl(args,allowMissing=false){
   catch(error){
     if(allowMissing&&[3,113].includes(error.status))return '';
     if(process.env.GITHUB_ACTIONS==='true')console.error(JSON.stringify({launchctlAction:args[0],status:error.status,code:error.code,diagnostic:String(error.stderr||'').slice(0,1200)}));
-    throw Error('LOGIN_STARTUP_FAILED');
+    const failure=Error('LOGIN_STARTUP_FAILED');failure.exitStatus=error.status;throw failure;
   }
 }
 function unloadAgent(){
   // Address only this label in the current user's GUI domain.
-  try{launchctl(['print','gui/'+process.getuid()+'/'+label])}catch{return}
+  try{launchctl(['print','gui/'+process.getuid()+'/'+label])}catch(error){if([3,113].includes(error.exitStatus))return false;throw error}
   launchctl(['bootout','gui/'+process.getuid()+'/'+label]);
+  return true;
 }
-function enable(){
+async function enable(){
   const paths=locations();ownedBundle(paths.bundle);
   privateDirectory(path.dirname(paths.agent));noLinks(paths.agent);
-  unloadAgent();atomic(paths.agent,agentPlist(paths.root));settings(true);
+  const handoff=unloadAgent();atomic(paths.agent,agentPlist(paths.root));settings(true);
   execFileSync('/usr/bin/plutil',['-lint',paths.agent],{stdio:'ignore',timeout:3000});
   if(process.env.GITHUB_ACTIONS==='true'){
     for(const args of [['print','gui/'+process.getuid()],['print-disabled','gui/'+process.getuid()]]){
       try{const value=launchctl(args);console.error(JSON.stringify({launchctlCheck:args[0],detail:args[0]==='print-disabled'?value.slice(0,2000):value.split('\n').slice(0,8).join('\n')}))}catch{}
     }
   }
-  try{launchctl(['bootstrap','gui/'+process.getuid(),paths.agent])}
+  try{await registerAgent(()=>launchctl(['bootstrap','gui/'+process.getuid(),paths.agent]),{handoff})}
   catch(error){settings(false);throw error}
   return status();
 }
@@ -65,7 +67,7 @@ function disable(){
   }
   return status();
 }
-function install(){
+async function install(){
   const paths=locations(),source=path.resolve(sourceRoot,'..','..');ownedBundle(source);
   privateDirectory(path.dirname(paths.bundle));
   if(source!==paths.bundle){
