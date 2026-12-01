@@ -63,7 +63,11 @@ async function enable(){
   }
   try{await registerAgent(()=>launchctl(['bootstrap','gui/'+process.getuid(),paths.agent]),{handoff})}
   catch(error){settings(false);throw error}
-  return status();
+  for(let attempt=0;attempt<30;attempt++){
+    const result=status();if(result.running)return result;
+    await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  throw Error('COMPANION_STARTUP_UNCONFIRMED');
 }
 function disable(){
   const paths=locations();settings(false);unloadAgent();
@@ -103,7 +107,7 @@ function status(){
   let installedVersion=null;
   try{noLinks(path.join(paths.data,'integration.json'));enabled=JSON.parse(fs.readFileSync(path.join(paths.data,'integration.json'),'utf8')).enabled===true}catch{}
   try{ownedBundle(paths.bundle);installed=true;installedVersion=JSON.parse(fs.readFileSync(path.join(paths.root,'package.json'),'utf8')).version}catch{}
-  try{launchctl(['print','gui/'+process.getuid()+'/'+label]);running=true}catch{}
+  try{const value=launchctl(['print','gui/'+process.getuid()+'/'+label]);running=/^\s*state = running\s*$/m.test(value)&&/^\s*pid = [1-9]\d*\s*$/m.test(value)}catch{}
   return{ok:true,installed,enabled,running,version,installedVersion,updateAvailable:installed&&installedVersion!==version,accountDataRetained:true};
 }
 async function watch(){

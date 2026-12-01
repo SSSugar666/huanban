@@ -18,6 +18,7 @@ final class HuanbanApp: NSObject, NSApplicationDelegate {
         "RUNTIME_ATTACHMENT_UNCONFIRMED": "账号菜单尚未连接。原版窗口已保留，请稍后重试。",
         "CODEX_VERSION_INCOMPATIBLE": "当前原版的账号接口不兼容，未进行接入。",
         "LOGIN_STARTUP_FAILED": "登录启动未登记成功，请重新启用。",
+        "COMPANION_STARTUP_UNCONFIRMED": "登录启动已登记，但后台尚未确认运行。请在系统设置的登录项中检查换班，再刷新状态。",
         "UNOWNED_APPLICATION": "目标位置存在其他应用，未覆盖，请检查 ~/Applications/Huanban.app。"
     ]
     func label(_ text: String, _ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSTextField {
@@ -29,8 +30,10 @@ final class HuanbanApp: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 450), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         window.title = "换班"; window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .aqua)
         window.backgroundColor = NSColor(calibratedRed: 0.97, green: 0.98, blue: 1, alpha: 1)
         let content = window.contentView!
+        content.wantsLayer = true; content.layer?.backgroundColor = window.backgroundColor.cgColor
         let image = NSImageView(frame: NSRect(x: 36, y: 335, width: 64, height: 64))
         image.image = NSImage(contentsOf: resources.appendingPathComponent("huanban.png")); image.imageScaling = .scaleProportionallyUpOrDown
         content.addSubview(image)
@@ -118,6 +121,8 @@ if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--self-test"
     delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
     let deadline = Date().addingTimeInterval(12)
     while delegate.busy && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.05)) }
+    RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+    delegate.window.displayIfNeeded()
     guard !delegate.busy, let view = delegate.window.contentView,
           let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
     view.cacheDisplay(in: view.bounds, to: bitmap)
