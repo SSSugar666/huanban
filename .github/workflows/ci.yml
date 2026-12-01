@@ -21,7 +21,7 @@ jobs:
       - name: Build Mac development application
         run: bash install/macos/build-app.sh
       - name: Check Mac installation and removal
-        run: node tools/smoke-macos-install.mjs
+        run: bash install/macos/check-disk-image.sh
       - name: Probe official Mac application
         if: ${{ !cancelled() }}
         run: bash install/macos/probe-original.sh

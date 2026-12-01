@@ -52,4 +52,6 @@ const runnable=engineArch.split(/\s+/).includes(nativeArch)&&arch.split(/\s+/).i
 const protocol=runnable?await checkCompatibility(engine,path.join(path.dirname(output),'compatibility')):{skipped:true,reason:'ORIGINAL_ARCHITECTURE_UNAVAILABLE'};
 const report={bundleId:info.CFBundleIdentifier,version:info.CFBundleShortVersionString,executable:info.CFBundleExecutable,team,arch,engineArch,findings,protocol};
 fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n',{mode:0o600});
+if(runnable&&process.env.GITHUB_ACTIONS==='true'&&process.env.GITHUB_ENV)
+ fs.appendFileSync(process.env.GITHUB_ENV,'CAM_NATIVE_TEST_ENGINE='+engine+'\n');
 console.log(JSON.stringify(report));

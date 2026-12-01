@@ -50,6 +50,11 @@ codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 "$app/Contents/MacOS/Huanban" --self-test "$out/status-window.png"
 ditto -c -k --keepParent "$app" "$out/Huanban-$version-$target-development.zip"
-hdiutil create -volname Huanban -srcfolder "$app" -format UDZO -ov "$out/Huanban-$version-$target-development.dmg" -quiet
+mkdir "$out/dmg-root"
+ditto "$app" "$out/dmg-root/Huanban.app"
+hdiutil create -volname Huanban -srcfolder "$out/dmg-root" -format UDZO -ov "$out/Huanban-$version-$target-development.dmg" -quiet
 (cd "$out" && shasum -a 256 *.zip *.dmg > SHA256SUMS)
-if test -n "${GITHUB_ENV:-}"; then echo "MACOS_APP_BUNDLE=$app" >> "$GITHUB_ENV"; fi
+if test -n "${GITHUB_ENV:-}"; then
+  echo "MACOS_APP_BUNDLE=$app" >> "$GITHUB_ENV"
+  echo "MACOS_DMG_FILE=$out/Huanban-$version-$target-development.dmg" >> "$GITHUB_ENV"
+fi

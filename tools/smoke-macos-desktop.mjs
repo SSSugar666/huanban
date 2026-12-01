@@ -8,6 +8,7 @@ const candidate=process.env.HUANBAN_ORIGINAL_APP,bundle=process.env.MACOS_APP_BU
 if(!candidate||!bundle)throw Error('CI_APPLICATIONS_REQUIRED');
 const {discover}=require('../src/macos-discovery.cjs');
 const apps=discover({candidates:[candidate]});
+console.log(JSON.stringify(apps.map(({bundleId,signatureValid,vendorVerified,supportedArchitecture,reason,verificationStage})=>({bundleId,signatureValid,vendorVerified,supportedArchitecture,reason,verificationStage}))));
 assert.equal(apps.length,1);assert.equal(apps[0].vendorVerified,true);
 if(!apps[0].supportedArchitecture){
   console.log(JSON.stringify({skipped:true,reason:'OFFICIAL_APP_NOT_NATIVE_FOR_THIS_ARCHITECTURE',arch:process.arch}));
