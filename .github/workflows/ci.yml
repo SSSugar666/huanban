@@ -18,12 +18,12 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: bash install/macos/build-core.sh
-      - name: Probe official Mac application
-        run: bash install/macos/probe-original.sh
       - name: Build Mac development application
         run: bash install/macos/build-app.sh
       - name: Check Mac installation and removal
         run: node tools/smoke-macos-install.mjs
+      - name: Probe official Mac application
+        run: bash install/macos/probe-original.sh
       - run: npm test
         env:
           HUANBAN_MAC_KEYCHAIN_TESTS: '1'

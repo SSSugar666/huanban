@@ -79,10 +79,12 @@ function uninstall(){
 }
 function status(){
   const paths=locations();let enabled=false,installed=false,running=false;
+  const version=require('../package.json').version;
+  let installedVersion=null;
   try{noLinks(path.join(paths.data,'integration.json'));enabled=JSON.parse(fs.readFileSync(path.join(paths.data,'integration.json'),'utf8')).enabled===true}catch{}
-  try{ownedBundle(paths.bundle);installed=true}catch{}
+  try{ownedBundle(paths.bundle);installed=true;installedVersion=JSON.parse(fs.readFileSync(path.join(paths.root,'package.json'),'utf8')).version}catch{}
   try{launchctl(['print','gui/'+process.getuid()+'/'+label]);running=true}catch{}
-  return{ok:true,installed,enabled,running,version:require('../package.json').version,accountDataRetained:true};
+  return{ok:true,installed,enabled,running,version,installedVersion,updateAvailable:installed&&installedVersion!==version,accountDataRetained:true};
 }
 async function watch(){
   const attempted=new Set();let stopped=false;

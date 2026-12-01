@@ -8,7 +8,7 @@ final class HuanbanApp: NSObject, NSApplicationDelegate {
     let primary = NSButton(title: "安装并启用", target: nil, action: nil)
     let toggle = NSButton(title: "停用", target: nil, action: nil)
     let remove = NSButton(title: "卸载", target: nil, action: nil)
-    var installed = false, enabled = false, busy = false
+    var installed = false, enabled = false, busy = false, updateAvailable = false
     var resources: URL { Bundle.main.resourceURL! }
     let errors = [
         "VERIFIED_ORIGINAL_REQUIRED": "未找到兼容的官方客户端，请先安装 Codex 或 ChatGPT 桌面版。",
@@ -79,15 +79,16 @@ final class HuanbanApp: NSObject, NSApplicationDelegate {
             return
         }
         installed = result["installed"] as? Bool ?? installed; enabled = result["enabled"] as? Bool ?? enabled
+        updateAvailable = result["updateAvailable"] as? Bool ?? false
         state.stringValue = installed ? (enabled ? "已启用" : "已停用") : "准备安装"
         state.textColor = enabled ? .systemGreen : .labelColor
         detail.stringValue = installed ? "后台助手：\(result["running"] as? Bool == true ? "运行中" : "未运行")\n安装版本：\(result["version"] as? String ?? "—")\n关闭此窗口不会退出后台；停用和卸载保留账号数据。" : "安装到当前用户的 Applications 文件夹。\n添加和切换账号在原版头像菜单中完成。\nmacOS 开发预览版，尚未签名和公证。"
-        primary.title = installed ? (enabled ? "打开 ChatGPT →" : "启用换班") : "安装并启用"
+        primary.title = updateAvailable ? "安装更新" : installed ? (enabled ? "打开 ChatGPT →" : "启用换班") : "安装并启用"
         toggle.title = enabled ? "停用并退出后台" : "启用后台"; toggle.isHidden = !installed; remove.isHidden = !installed
     }
     @objc func refresh() { command("--status") { self.show($0) } }
     @objc func open() {
-        let action = installed ? (enabled ? "--open" : "--enable") : "--install"
+        let action = !installed || updateAvailable ? "--install" : enabled ? "--open" : "--enable"
         state.stringValue = action == "--open" ? "正在打开…" : "正在处理…"
         command(action) { result in
             if result["ok"] as? Bool == true && action == "--open" { self.refresh() } else { self.show(result) }

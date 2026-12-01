@@ -12,7 +12,21 @@ execFileSync('/usr/bin/codesign',['--verify','--deep','--strict',bundle]);
 const info=JSON.parse(run('/usr/bin/plutil',['-convert','json','-o','-',path.join(bundle,'Contents/Info.plist')]));
 if(!info.CFBundleExecutable||/[\\/]/.test(info.CFBundleExecutable))throw Error('INVALID_EXECUTABLE');
 const exe=path.join(bundle,'Contents/MacOS',info.CFBundleExecutable);
-const engine=path.join(bundle,'Contents/Resources/codex');
+const resources=path.join(bundle,'Contents/Resources');
+const candidates=[];
+function scan(dir,depth=0){
+ if(depth>7)return;
+ for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+  if(entry.isSymbolicLink())continue;
+  const file=path.join(dir,entry.name);
+  if(entry.isDirectory())scan(file,depth+1);
+  else if(entry.isFile()&&/^(?:codex|codex-app-server)(?:-[a-z0-9_-]+)?$/i.test(entry.name))candidates.push(file);
+ }
+}
+scan(resources);
+console.log(JSON.stringify({bundleId:info.CFBundleIdentifier,version:info.CFBundleShortVersionString,resources:fs.readdirSync(resources),engineCandidates:candidates.map(file=>path.relative(bundle,file))}));
+if(candidates.length!==1)throw Error('ORIGINAL_ENGINE_PATH_UNCONFIRMED');
+const engine=candidates[0];
 // codesign writes certificate metadata to stderr even on success.
 const {spawnSync}=await import('node:child_process');
 const signature=spawnSync('/usr/bin/codesign',['-dv','--verbose=4',bundle],{encoding:'utf8'}).stderr;
