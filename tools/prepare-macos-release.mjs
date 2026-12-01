@@ -41,19 +41,6 @@ for (const file of [
 }
 if (!fs.statSync(path.join(app, 'Contents', 'Resources', 'runtime', 'LICENSE')).size)
   throw Error('NODE_LICENSE_REQUIRED');
-for (let attempt = 0; ; attempt++) {
-  try {
-    run('/usr/bin/hdiutil', ['verify', input]);
-    break;
-  } catch (error) {
-    if (
-      attempt >= 10 ||
-      !/Resource temporarily unavailable|Resource busy/i.test(String(error.stderr || ''))
-    )
-      throw error;
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-}
 const bytes = fs.readFileSync(input);
 if (
   bytes.length < 512 ||
@@ -64,6 +51,8 @@ const commit = run('git', ['rev-parse', 'HEAD']).trim();
 if (!/^[a-f0-9]{40}$/.test(commit)) throw Error('SOURCE_COMMIT_REQUIRED');
 const file = `Huanban-${version}-macos-arm64.dmg`,
   sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
+if (process.env.MACOS_VERIFIED_DMG_SHA256 !== sha256)
+  throw Error('DMG_INSTALLATION_CHECK_REQUIRED');
 const out = path.join(root, 'dist', 'macos-release');
 fs.mkdirSync(out, { recursive: true });
 const manifest = {

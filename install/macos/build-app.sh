@@ -61,7 +61,7 @@ codesign --verify --deep --strict "$app"
 ditto -c -k --keepParent "$app" "$out/Huanban-$version-$target-development.zip"
 mkdir "$out/dmg-root"
 ditto "$app" "$out/dmg-root/Huanban.app"
-hdiutil create -volname Huanban -srcfolder "$out/dmg-root" -format UDZO -ov "$out/Huanban-$version-$target-development.dmg" -quiet
+hdiutil create -volname Huanban -fs HFS+ -srcfolder "$out/dmg-root" -format UDZO -ov "$out/Huanban-$version-$target-development.dmg" -quiet
 (cd "$out" && shasum -a 256 *.zip *.dmg > SHA256SUMS)
 if test -n "${GITHUB_ENV:-}"; then
   echo "MACOS_APP_BUNDLE=$app" >> "$GITHUB_ENV"
