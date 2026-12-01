@@ -1,4 +1,4 @@
-# 换班 · ChatGPT 账号菜单
+# 换班 · Codex 账号切换
 
 <img src="assets/huanban.png" width="80" height="80" alt="换班：一只值班，一只犯困" />
 
@@ -8,7 +8,9 @@
 
 **目前仅提供 Windows x64 预览版，没有 Mac 安装包。** Apple Silicon、Intel Mac 和 Windows ARM64 均尚未适配验证。现有 EXE 和 Windows 加密账号文件不能直接搬到 Mac 使用。跨平台交付目标、支持矩阵和真实机器验收要求见 [兼容性与开箱即用标准](docs/COMPATIBILITY.md)。
 
-[下载安装包](https://gitee.com/sssugar0310/codex-account-menu/releases) · [报告问题](https://gitee.com/sssugar0310/codex-account-menu/issues) · [版本记录](CHANGELOG.md) · [安全说明](SECURITY.md)
+[下载安装包](https://github.com/SSSugar666/huanban/releases/tag/v0.6.0-preview.17) · [Gitee 下载](https://gitee.com/sssugar0310/codex-account-menu/releases) · [报告问题](https://github.com/SSSugar666/huanban/issues) · [版本记录](CHANGELOG.md) · [安全说明](SECURITY.md)
+
+源码：[GitHub](https://github.com/SSSugar666/huanban) · [Gitee 镜像](https://gitee.com/sssugar0310/codex-account-menu)
 
 下载一个 EXE 后运行即可安装；不需要开发环境、系统 Node、个人插件、插件 ZIP 或让 AI 二次安装。安装器内含运行时，自动查找本机 Codex，并在私有空白 Home 检查接口兼容性。检查失败时停止接入。不能承诺所有未来版本或其他操作系统都兼容。
 
