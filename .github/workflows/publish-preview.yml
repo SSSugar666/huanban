@@ -56,8 +56,8 @@ jobs:
       - name: Publish verified preview assets
         shell: bash
         run: |
-          if gh release view "$RELEASE_TAG" --json isDraft,tagName,author,assets > .release-state.json 2>/dev/null; then
-            node -e 'const r=require("./.release-state.json"),names=require("fs").readdirSync(".release/publish");if(!r.isDraft||r.tagName!==process.env.RELEASE_TAG||r.author.login!=="github-actions[bot]"||r.assets.some(a=>!names.includes(a.name)))process.exit(1)'
+          if gh release view "$RELEASE_TAG" --json isDraft,tagName,name,author,assets > .release-state.json 2>/dev/null; then
+            node -e 'const r=require("./.release-state.json"),names=require("fs").readdirSync(".release/publish"),tag=process.env.RELEASE_TAG;if(!r.isDraft||(r.tagName!==tag&&!/^untagged-[a-f0-9]+$/.test(r.tagName))||r.name!=="换班 "+tag.slice(1)||r.author.login!=="github-actions[bot]"||r.assets.some(a=>!names.includes(a.name)))process.exit(1)'
           else
             gh release create "$RELEASE_TAG" --verify-tag --draft --prerelease --title "换班 ${RELEASE_TAG#v}" --notes-file release/NOTES.md
           fi
@@ -65,4 +65,4 @@ jobs:
           release_api_url="$(gh release view "$RELEASE_TAG" --json apiUrl --jq .apiUrl)"
           gh api "$release_api_url" > .release-uploaded.json
           node -e 'const f=require("fs"),c=require("crypto"),r=require("./.release-uploaded.json"),names=f.readdirSync(".release/publish");if(r.assets.length!==names.length)process.exit(1);for(const name of names){const b=f.readFileSync(".release/publish/"+name),a=r.assets.find(a=>a.name===name);if(!a||a.size!==b.length||a.digest!=="sha256:"+c.createHash("sha256").update(b).digest("hex"))process.exit(1)}'
-          gh release edit "$RELEASE_TAG" --draft=false --prerelease
+          gh release edit "$RELEASE_TAG" --tag "$RELEASE_TAG" --draft=false --prerelease
