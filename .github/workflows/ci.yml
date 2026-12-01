@@ -18,10 +18,10 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: bash install/macos/build-core.sh
-      - name: Build Mac development application
-        run: bash install/macos/build-app.sh
       - name: Probe official Mac application
         run: bash install/macos/probe-original.sh
+      - name: Build Mac development application
+        run: bash install/macos/build-app.sh
       - run: npm test
         env:
           HUANBAN_MAC_KEYCHAIN_TESTS: '1'
@@ -31,6 +31,7 @@ jobs:
           path: |
             dist/macos-*/*.zip
             dist/macos-*/SHA256SUMS
+            dist/macos-*/status-window.png
           if-no-files-found: error
   test:
     strategy:

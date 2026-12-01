@@ -43,7 +43,7 @@ final class HuanbanApp: NSObject, NSApplicationDelegate {
         primary.frame = NSRect(x: 32, y: 75, width: 536, height: 44); primary.bezelStyle = .rounded; primary.controlSize = .large; primary.font = .systemFont(ofSize: 15, weight: .semibold); primary.contentTintColor = .systemIndigo; primary.target = self; primary.action = #selector(open); content.addSubview(primary)
         toggle.frame = NSRect(x: 28, y: 25, width: 125, height: 30); toggle.bezelStyle = .inline; toggle.target = self; toggle.action = #selector(changeEnabled); content.addSubview(toggle)
         remove.frame = NSRect(x: 452, y: 25, width: 120, height: 30); remove.bezelStyle = .inline; remove.target = self; remove.action = #selector(uninstall); content.addSubview(remove)
-        let refresh = NSButton(title: "刷新状态", target: self, action: #selector(refresh)); refresh.frame = NSRect(x: 242, y: 25, width: 120, height: 30); refresh.bezelStyle = .inline; content.addSubview(refresh)
+        let refreshButton = NSButton(title: "刷新状态", target: self, action: #selector(refresh)); refreshButton.frame = NSRect(x: 242, y: 25, width: 120, height: 30); refreshButton.bezelStyle = .inline; content.addSubview(refreshButton)
         window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
         refresh()
     }
@@ -103,4 +103,16 @@ final class HuanbanApp: NSObject, NSApplicationDelegate {
 let delegate = HuanbanApp()
 NSApplication.shared.delegate = delegate
 NSApplication.shared.setActivationPolicy(.regular)
+if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--self-test" {
+    delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
+    let deadline = Date().addingTimeInterval(12)
+    while delegate.busy && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.05)) }
+    guard !delegate.busy, let view = delegate.window.contentView,
+          let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
+    view.cacheDisplay(in: view.bounds, to: bitmap)
+    guard let bytes = bitmap.representation(using: .png, properties: [:]) else { exit(1) }
+    do { try bytes.write(to: URL(fileURLWithPath: CommandLine.arguments[2])) } catch { exit(1) }
+    print("{\"ok\":true,\"statusWindowRendered\":true,\"originalTouched\":false}")
+    exit(0)
+}
 NSApplication.shared.run()

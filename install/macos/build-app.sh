@@ -48,6 +48,7 @@ for binary in "$app/Contents/Resources/bin/"* "$app/Contents/Resources/runtime/n
 done
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
+"$app/Contents/MacOS/Huanban" --self-test "$out/status-window.png"
 ditto -c -k --keepParent "$app" "$out/Huanban-$version-$target-development.zip"
 shasum -a 256 "$out/"*.zip > "$out/SHA256SUMS"
-echo "MACOS_APP_BUNDLE=$app" >> "$GITHUB_ENV"
+if test -n "${GITHUB_ENV:-}"; then echo "MACOS_APP_BUNDLE=$app" >> "$GITHUB_ENV"; fi
