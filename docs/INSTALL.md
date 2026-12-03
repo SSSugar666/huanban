@@ -2,13 +2,13 @@
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/SSSugar666/huanban/releases/tag/v0.6.0-preview.21) 或 [Gitee Releases](https://gitee.com/sssugar0310/codex-account-menu/releases/v0.6.0-preview.21) 选择对应系统的安装包。旁边的 `.sha256` 文件用于核对下载完整性。
+从 [GitHub Releases](https://github.com/SSSugar666/huanban/releases/tag/v0.6.0-preview.23) 或 [Gitee Releases](https://gitee.com/sssugar0310/codex-account-menu/releases/v0.6.0-preview.23) 选择对应系统的安装包。旁边的 `.sha256` 文件用于核对下载完整性。
 
 ### Windows x64
 
-运行 EXE 后等待完成，再点击「打开 ChatGPT」。安装器内含运行时，无需 Node、插件 ZIP 或终端命令。首次接入可能请求正常重开原版；原版拒绝退出时会停止接入。
+运行 EXE 后自动安装或更新组件，随后检查并接入原版。安装器内含运行时，无需 Node、插件 ZIP 或终端命令。GPT 已打开也会处理；必要时由软件正常重开，原版拒绝退出时会保留窗口并显示可重试结果。
 
-Windows 本机修复版 preview.23 起，打开「换班」会自动检查并接入原版，安装完成或重新启用后也会执行。再次打开已有状态窗口、点击「打开 ChatGPT」使用同一套连接流程。功能已明确停用时，保留停用状态。
+Windows preview.23 起，打开「换班」会自动检查并接入原版，安装完成或重新启用后也会执行。再次打开已有状态窗口、点击「打开 ChatGPT」使用同一套连接流程。功能已明确停用时，保留停用状态。
 
 原版已正常接入时直接唤回；已打开但未接入时，由换班尝试正常重开，无需手动退出。只有头像账号菜单能够连接原生后台才显示「已接入」。正常关闭被原版拒绝时会保留当前窗口并显示可重试结果，不强制结束客户端。
 
