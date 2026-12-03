@@ -16,7 +16,7 @@ const data = path.join(process.env.LOCALAPPDATA, 'CodexAccountMenu');
 const sessions = path.join(data, 'RuntimeSessions');
 const activeFile = path.join(sessions, 'active.json');
 const settingsFile=path.join(data,'integration.json');
-const runtimeVersion = '0.6.0-preview.22';
+const runtimeVersion = '0.6.0-preview.23';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function nativeHost(action,input,fallback){
   const exe=path.join(base,'bin','RuntimeHost.exe');
@@ -120,7 +120,7 @@ async function choosePort() {
   await new Promise((resolve) => server.close(resolve));
   return port;
 }
-async function existing(info,{allowOlder=false,autoTarget=null}={}) {
+async function existing(info,{allowOlder=false,autoTarget=null,verifyMenu=false}={}) {
   if (!fs.existsSync(activeFile)) return false;
   let matched=false, identity=null;
   try {
@@ -164,6 +164,7 @@ async function existing(info,{allowOlder=false,autoTarget=null}={}) {
     });
     restoreResult(windowCode);
     await confirmVisiblePage(plan);
+    if(verifyMenu)await confirmMenuReady(plan);
     if(autoTarget&&autoTarget.pid!==plan.guiPid){
       // Once the real managed window is visibly restored, dismiss only the
       // fresh redundant launch (if it did not exit via single-instance IPC).
@@ -189,20 +190,33 @@ async function existing(info,{allowOlder=false,autoTarget=null}={}) {
     return false;
   }
 }
-async function launch({ probe = false, auto = null, reload = false } = {}) {
+async function launch({ probe = false, auto = null, reload = false, ensure = false } = {}) {
   const started=Date.now(),timings=[];let timingFile;
   const mark=phase=>{timings.push({phase,elapsedMs:Date.now()-started});if(timingFile)try{atomic(timingFile,JSON.stringify({version:runtimeVersion,probe,automatic:!!auto,timings}));}catch{}};
   const info = await packageInfo();
   mark('package_verified');
   const home = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
   if (!probe && !(await new LocalGate(settingsFile).refresh())) {
+    if(ensure)throw Error('FEATURE_DISABLED');
     if(!auto)await normalOpen(info);
     return { ok: true, mode: 'feature-disabled-original-opened' };
   }
   // Restoring an already verified managed window does not start a new engine.
   // Do this before cold-start compatibility probes and directory preparation.
-  if (!probe && !auto && !reload && (await existing(info,{allowOlder:true})))
-    return { ok: true, mode: 'existing-managed-original-opened' };
+  if (!probe && !auto && !reload){
+    try{
+      if(await existing(info,{allowOlder:true,verifyMenu:ensure})){
+        return { ok: true, mode: 'existing-managed-original-opened' };
+      }
+    }catch(error){
+      const recoverable=['MANAGED_SESSION_UNCONFIRMED','RUNTIME_ATTACHMENT_UNCONFIRMED','MANAGED_WINDOW_MISSING','MANAGED_WINDOW_UNRESPONSIVE','MANAGED_WINDOW_RESTORE_UNCONFIRMED','RUNTIME_MENU_UNCONFIRMED'];
+      if(!ensure||!recoverable.includes(error.message))throw error;
+      // An explicit connection request can recover an unconnected original
+      // through its normal shutdown path. Automatic watching never does this
+      // to an older working window, and shutdown vetoes remain respected.
+      mark('existing_connection_requires_restart');
+    }
+  }
   if(auto){
     if(await existing(info,{allowOlder:true,autoTarget:auto}))return{ok:true,mode:'auto-existing-managed-original-opened'};
     mark('previous_session_checked');
@@ -336,6 +350,7 @@ async function launch({ probe = false, auto = null, reload = false } = {}) {
         const windowCode=await new Promise((resolve,reject)=>{const helper=spawn(path.join(base,'bin','RuntimeWindow.exe'),['--inspect',planFile],{windowsHide:true,stdio:'ignore'});helper.once('error',reject);helper.once('exit',resolve);});
         if(windowCode!==0){await sleep(500);continue;}
         await confirmVisiblePage(plan);
+        if(ensure)await confirmMenuReady(plan);
         mark('renderer_visible');
         atomic(
           path.join(stage, 'runtime-ready.json'),
@@ -367,11 +382,30 @@ async function visiblePage(plan){
   return false;
 }
 async function confirmVisiblePage(plan){return waitVisible(()=>visiblePage(plan));}
-module.exports = { packageInfo, launch, powershell, confirmVisiblePage };
+async function confirmMenuReady(plan){
+  const until=Date.now()+8000;
+  do{
+    try{
+      await verifyListener(plan.debugPort,plan.guiPid,plan.appExe,plan.guiCreated);
+      const response=await fetch(`http://127.0.0.1:${plan.debugPort}/json/list`,{signal:AbortSignal.timeout(2000)});
+      for(const target of (await response.json()).filter(t=>t.type==='page'&&t.url.startsWith('app://-/'))){
+        if(new URL(target.webSocketDebuggerUrl).port!==String(plan.debugPort))continue;
+        const client=new CdpConnection(target.webSocketDebuggerUrl);
+        try{
+          const result=await client.call('Runtime.evaluate',{expression:`(async()=>{if(typeof localAccountMenu==='undefined')return false;const r=await Promise.race([localAccountMenu.request('list'),new Promise(resolve=>setTimeout(()=>resolve(null),1500))]);return r?.ok===true&&r.data?.connected===true;})()`,returnByValue:true,awaitPromise:true});
+          if(!result.exceptionDetails&&result.result?.value===true)return true;
+        }finally{client.close();}
+      }
+    }catch{}
+    await sleep(200);
+  }while(Date.now()<until);
+  const error=Error('RUNTIME_MENU_UNCONFIRMED');error.preserveSession=true;throw error;
+}
+module.exports = { packageInfo, launch, powershell, confirmVisiblePage, confirmMenuReady };
 if (require.main === module) {
   const args=process.argv.slice(2),automatic=args[0]==='--auto';
   const auto=automatic?{pid:Number(args[1]),ticks:args[2]}:null;
-  (automatic&&(args.length!==3||!autoStart.validTarget(auto))?Promise.reject(Error('INVALID_AUTO_TARGET')):args.includes('--uninstall')?require('./uninstall.cjs').uninstall():launch({ probe: args.includes('--probe'),auto,reload:args.includes('--reload') }))
+  (automatic&&(args.length!==3||!autoStart.validTarget(auto))?Promise.reject(Error('INVALID_AUTO_TARGET')):args.includes('--uninstall')?require('./uninstall.cjs').uninstall():launch({ probe: args.includes('--probe'),auto,reload:args.includes('--reload'),ensure:args.includes('--ensure') }))
     .then((result) => process.stdout.write(JSON.stringify(result) + '\n'))
     .catch((error) => {
       process.stdout.write(JSON.stringify({ ok: false, code: error.message }) + '\n');

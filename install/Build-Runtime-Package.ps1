@@ -45,6 +45,10 @@ $controlReport=Join-Path $build 'runtime-control-self-test.json'
 $p=Start-Process -FilePath (Join-Path $stage 'RuntimeControl.exe') -ArgumentList @('--feedback-self-test',('"'+$controlReport+'"')) -WindowStyle Hidden -PassThru -Wait
 if($p.ExitCode){throw 'Status control feedback self-test failed'}
 Get-Content -LiteralPath $controlReport
+$connectionReport=Join-Path $build 'runtime-connection-self-test.json'
+$p=Start-Process -FilePath (Join-Path $stage 'RuntimeControl.exe') -ArgumentList @('--connection-self-test',('"'+$connectionReport+'"')) -WindowStyle Hidden -PassThru -Wait
+if($p.ExitCode){throw 'Automatic connection feedback self-test failed'}
+Get-Content -LiteralPath $connectionReport
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ ('/win32icon:'+$icon) /reference:System.Web.Extensions.dll /reference:System.Management.dll /reference:System.Windows.Forms.dll ('/out:'+(Join-Path $bin 'RuntimeWatcher.exe')) (Join-Path $PSScriptRoot 'RuntimeWatcher.cs')
 if($LASTEXITCODE){throw 'Startup watcher build failed'}
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ ('/win32icon:'+$icon) /reference:System.Web.Extensions.dll /reference:System.Management.dll ('/out:'+(Join-Path $bin 'RuntimeWindow.exe')) (Join-Path $PSScriptRoot 'RuntimeWindow.cs')

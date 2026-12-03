@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0-preview.23
+
+- Automatically connect the Windows avatar account menu when opening Huanban, after installation and when enabling the feature. Reopening an existing status window requests the same connection flow.
+- Route the Open ChatGPT button through a serialized connection check. Restore a healthy original window; recover an unconnected window through a normal restart without requiring a manual exit.
+- Confirm that the account-menu API can reach the native backend before displaying Connected. Show a retryable result when connection fails or the original refuses to close.
+- Add native status-window and launcher checks for automatic connection, failure feedback and retry.
+
 ## 0.6.0-preview.22
 
 - Recheck the original GUI identity when restoring its listener or window fails. A process that exited or whose PID was reused no longer blocks a subsequent launch with a stale managed-session error.

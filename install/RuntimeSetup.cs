@@ -16,11 +16,11 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("换班 · 安装与状态")]
 [assembly: AssemblyProduct("换班")]
 [assembly: AssemblyVersion("0.6.0.0")]
-[assembly: AssemblyFileVersion("0.6.0.20")]
-[assembly: AssemblyInformationalVersion("0.6.0-preview.22")]
+[assembly: AssemblyFileVersion("0.6.0.23")]
+[assembly: AssemblyInformationalVersion("0.6.0-preview.23")]
 
 internal sealed class RuntimeSetup : Form {
-  const string Version="0.6.0-preview.22";
+  const string Version="0.6.0-preview.23";
 #if CONTROL
   static readonly bool ControlBuild=true;
 #else
@@ -35,6 +35,11 @@ internal sealed class RuntimeSetup : Form {
   sealed class InstallationState {
     public string root,version;public bool complete,enabled,startup,background;
   }
+  sealed class ConnectionResult {public bool ok;public string code,mode;}
+  Func<InstallationState> readConnectionState=ReadInstallation;
+  Func<string,ConnectionResult> connectOriginal=EnsureConnection;
+  Func<string,bool> ensureBackground=root=>SetFeatureEnabled(root,true);
+  const int ConnectMessage=0x8000+74;
   [STAThread] static int Main(string[] args) {
     Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
     if(ControlBuild&&args.Length==2&&args[0]=="--open-existing-report"){
@@ -47,6 +52,7 @@ internal sealed class RuntimeSetup : Form {
         try{using(var form=new RuntimeSetup())Application.Run(form);return 0;}finally{mutex.ReleaseMutex();}
       }
     }
+    if(args.Length==2&&args[0]=="--connection-self-test")return ConnectionSelfTest(args[1]);
     if(ControlBuild&&!(args.Length==2&&(args[0]=="--feedback-self-test"||args[0]=="--status-report")))return 2;
     if(args.Length==2&&(args[0]=="--install-self-test"||args[0]=="--install-self-test-fresh"))return InstallSelfTest(args[1],args[0]=="--install-self-test");
     if(args.Length==2&&args[0]=="--install-only") {
@@ -94,7 +100,7 @@ internal sealed class RuntimeSetup : Form {
     if(!selfTesting)Shown+=async delegate {
       Activate();BringToFront();
       var state=await Task.Run(()=>ReadInstallation());
-      if(state.complete&&(ControlBuild||state.version==Version)){ShowInstalled(state);return;}
+      if(state.complete&&(ControlBuild||state.version==Version)){await ConnectOnOpen(state);return;}
       if(ControlBuild){ShowMissingInstallation();return;}
       await InstallVisible();
     };
@@ -103,12 +109,13 @@ internal sealed class RuntimeSetup : Form {
   [DllImport("user32.dll")]static extern bool ShowWindowAsync(IntPtr window,int command);
   [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr window);
   [DllImport("user32.dll")]static extern bool IsIconic(IntPtr window);
+  [DllImport("user32.dll")]static extern bool PostMessage(IntPtr window,int message,IntPtr word,IntPtr data);
   static void RestoreStatusWindow(){
     string own=Application.ExecutablePath;
     for(int attempt=0;attempt<10;attempt++){
       foreach(var p in Process.GetProcessesByName("RuntimeControl"))using(p)try{
         if(p.Id==Process.GetCurrentProcess().Id||p.SessionId!=Process.GetCurrentProcess().SessionId||!String.Equals(p.MainModule.FileName,own,StringComparison.OrdinalIgnoreCase))continue;
-        var window=p.MainWindowHandle;if(window!=IntPtr.Zero){ShowWindowAsync(window,IsIconic(window)?9:5);SetForegroundWindow(window);return;}
+        var window=p.MainWindowHandle;if(window!=IntPtr.Zero){ShowWindowAsync(window,IsIconic(window)?9:5);SetForegroundWindow(window);PostMessage(window,ConnectMessage,IntPtr.Zero,IntPtr.Zero);return;}
       }catch{}
       Thread.Sleep(100);
     }
@@ -124,6 +131,7 @@ internal sealed class RuntimeSetup : Form {
   protected override CreateParams CreateParams{get{var value=base.CreateParams;value.ClassStyle|=0x20000;return value;}}
   protected override void WndProc(ref Message message){
     base.WndProc(ref message);
+    if(message.Msg==ConnectMessage&&!busy&&featureEnabled)BeginInvoke(new Action(async()=>{await OpenInstalled();}));
     if(message.Msg==0x84&&message.Result==(IntPtr)1){long packed=message.LParam.ToInt64();var point=PointToClient(new Point((short)(packed&0xffff),(short)((packed>>16)&0xffff)));if(point.Y<120&&!dismiss.Bounds.Contains(point))message.Result=(IntPtr)2;}
   }
   static GraphicsPath Rounded(RectangleF box,float radius){
@@ -192,6 +200,7 @@ internal sealed class RuntimeSetup : Form {
     try{
       bool stopped=await Task.Run(()=>SetFeatureEnabled(installedRoot,enable));
       var state=await Task.Run(()=>ReadInstallation());ShowInstalled(state);
+      if(enable){await OpenInstalled();return;}
       if(!enable&&stopped){Close();return;}
       if(!enable)status.Text="账号操作已停用，登录启动已取消。\r\n后台助手仍在结束当前检查，尚未确认退出。\r\n账号数据和 ChatGPT 窗口保留；可以稍后再查看。";
     }catch{Complete("未能完成这次开关操作，状态可能已部分改变。\r\n请关闭后重新打开查看实际状态；账号数据未删除。");}
@@ -244,22 +253,46 @@ internal sealed class RuntimeSetup : Form {
       installedRoot=await Task.Run(()=>Install());installed=true;
       var state=await Task.Run(()=>ReadInstallation());ShowInstalled(state);
       stateTitle.Text="安装完成";status.Text="已安装 "+Version+"\r\n后台："+(state.background?"正在运行":"正在启动，稍后可再次打开查看")+"    登录启动："+(state.startup?"已登记":"未登记")+"\r\n点击“打开 ChatGPT”检查头像菜单。\r\n以后照常使用 ChatGPT；此文件用于安装、更新和查看状态。";
+      await OpenInstalled();
     }catch(Exception error){try{WriteReport(SetupReport(),new{ok=false,installed=installed,version=Version,error=error.GetType().Name,code=error.HResult});}catch{}Complete((installed?"组件已安装，但状态检查未完成":"安装未完成")+"（错误码 "+(error.HResult&0xffff)+"）。\r\n可以关闭窗口，保留本地安装记录供排查。");}
   }
   async Task OpenInstalled(){
-    if(String.IsNullOrEmpty(installedRoot))return;
-    BeginWork("正在打开 ChatGPT…");
+    if(busy||String.IsNullOrEmpty(installedRoot))return;
+    BeginWork("正在检查并接入账号菜单…\r\nChatGPT 已打开也会自动处理；必要时正常重开一次。");
     try{
-      var current=await Task.Run(()=>ReadInstallation());
+      var current=await Task.Run(()=>readConnectionState());
       if(!current.complete){ShowMissingInstallation();return;}
       installedRoot=current.root;
-      int restored=await Task.Run(()=>RestoreExisting(installedRoot));
-      if(restored==0||restored==4){stateTitle.Text="已打开";Complete(restored==0?"ChatGPT 窗口已打开。\r\n请在头像菜单中添加或切换账号。":"ChatGPT 窗口已显示。\r\n若仍在后台，请点击任务栏中的原版图标。");return;}
-      if(restored==-1||restored==5||restored==6){Complete("原版窗口暂时未能恢复。\r\n已保留当前会话，请稍后重试。");return;}
-      status.Text="正在启动原版并接入账号菜单…\r\n首次启动可能需要正常重开一次。";
-      int? code=await Task.Run<int?>(()=>{using(var p=Process.Start(new ProcessStartInfo(Path.Combine(installedRoot,"CodexAccountMenu.exe")){UseShellExecute=false,CreateNoWindow=true})){return p.WaitForExit(120000)?(int?)p.ExitCode:null;}});
-      Complete(!code.HasValue?"组件已安装；打开请求仍在后台处理。\r\n请查看 ChatGPT 或启动提示，不用反复点击。":code.Value==0?"ChatGPT 打开流程已完成。\r\n请点击左下角头像查看账号；安装状态和菜单接入是两项检查。":code.Value==75?"组件已安装；另一个打开请求正在处理。\r\n请稍候，不用重新安装。":"组件已安装，但这次打开未完成。\r\n请查看启动提示，无需反复安装。");
-    }catch{Complete("组件已安装，但打开请求未能发出。\r\n可以关闭窗口后重试，或查看本地启动记录。");}
+      if(!current.enabled){ShowInstalled(current);return;}
+      if(!current.background||!current.startup)await Task.Run(()=>ensureBackground(installedRoot));
+      var result=await Task.Run(()=>connectOriginal(installedRoot));
+      stateTitle.Text=result.ok?"已接入":"尚未接入";
+      Complete(result.ok?"账号菜单已连接。\r\n点击原版左下角头像，即可添加和切换账号。":result.code=="NORMAL_RESTART_DECLINED"?"原版未接受正常重开，本次接入未完成。\r\n当前窗口已保留，可以再次点击“打开 ChatGPT”。":result.code=="CONNECTION_PENDING"?"接入仍在后台处理中。\r\n请稍候再查看，不用重新安装。":"接入未完成，未标记为成功。\r\n错误码："+result.code+"\r\n可以再次点击“打开 ChatGPT”自动重试。");
+      badge.Text=result.ok?"已连接":"待重试";
+      badge.ForeColor=result.ok?Color.FromArgb(21,128,61):Color.FromArgb(180,83,9);
+    }catch{stateTitle.Text="尚未接入";Complete("接入请求未能完成，当前窗口已保留。\r\n可以再次点击“打开 ChatGPT”，无需重新安装。");badge.Text="待重试";badge.ForeColor=Color.FromArgb(180,83,9);}
+  }
+  async Task ConnectOnOpen(InstallationState state){ShowInstalled(state);if(state.enabled)await OpenInstalled();}
+  static ConnectionResult EnsureConnection(string root){
+    var clock=Stopwatch.StartNew();
+    while(clock.ElapsedMilliseconds<120000){
+      var info=new ProcessStartInfo(Path.Combine(root,"CodexAccountMenu.exe"),"--ensure"){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root,RedirectStandardOutput=true,RedirectStandardError=true};
+      using(var child=Process.Start(info)){
+        var output=child.StandardOutput.ReadToEndAsync();var errors=child.StandardError.ReadToEndAsync();
+        if(!child.WaitForExit((int)Math.Max(1,120000-clock.ElapsedMilliseconds)))return new ConnectionResult{code="CONNECTION_PENDING"};
+        Task.WaitAll(output,errors);
+        if(child.ExitCode==75){Thread.Sleep(250);continue;}
+        try{
+          var value=new JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string,object>>(output.Result);
+          object raw;string mode=value.TryGetValue("mode",out raw)?raw as string:null;
+          bool connected=child.ExitCode==0&&value.TryGetValue("ok",out raw)&&Convert.ToBoolean(raw)&&(mode=="original-runtime-loaded"||mode=="existing-managed-original-opened");
+          string code=value.TryGetValue("code",out raw)?raw as string:null;
+          if(String.IsNullOrEmpty(code)||code.Length>80||System.Text.RegularExpressions.Regex.IsMatch(code,"[^A-Z0-9_]"))code="CONNECTION_UNCONFIRMED";
+          return new ConnectionResult{ok=connected,mode=mode,code=connected?null:code};
+        }catch{return new ConnectionResult{code="CONNECTION_UNCONFIRMED"};}
+      }
+    }
+    return new ConnectionResult{code="CONNECTION_PENDING"};
   }
   [DllImport("user32.dll")]static extern bool AllowSetForegroundWindow(int process);
   static int RestoreExisting(string root){
@@ -277,6 +310,34 @@ internal sealed class RuntimeSetup : Form {
     }catch{return 2;}
   }
   static string SetupReport(){return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CodexAccountMenu","runtime-setup-result.json");}
+  static void Pump(Task task){
+    var clock=Stopwatch.StartNew();
+    while(!task.IsCompleted&&clock.ElapsedMilliseconds<15000){Application.DoEvents();Thread.Sleep(5);}
+    if(!task.IsCompleted)throw new TimeoutException();task.GetAwaiter().GetResult();
+  }
+  static int ConnectionSelfTest(string report){
+    try{
+      selfTesting=true;
+      using(var form=new RuntimeSetup()){
+        form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-32000,-32000);form.ShowInTaskbar=false;form.Show();Application.DoEvents();
+        var state=new InstallationState{root=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(report)),"synthetic-install"),version=Version,complete=true,enabled=true,startup=true,background=true};
+        int connections=0;bool fail=false;
+        form.readConnectionState=()=>state;
+        form.ensureBackground=root=>{throw new Exception("Unexpected background change");};
+        form.connectOriginal=root=>{Interlocked.Increment(ref connections);return fail?new ConnectionResult{code="NORMAL_RESTART_DECLINED"}:new ConnectionResult{ok=true,mode="existing-managed-original-opened"};};
+        Pump(form.ConnectOnOpen(state));
+        if(connections!=1||form.stateTitle.Text!="已接入"||form.badge.Text!="已连接")throw new Exception("Opening did not connect");
+        fail=true;Pump(form.OpenInstalled());
+        if(connections!=2||form.stateTitle.Text!="尚未接入"||form.badge.Text!="待重试")throw new Exception("Failure shown as success");
+        fail=false;Pump(form.OpenInstalled());
+        if(connections!=3||form.stateTitle.Text!="已接入")throw new Exception("Retry did not connect");
+        state.enabled=false;Pump(form.ConnectOnOpen(state));
+        if(connections!=3||form.featureEnabled)throw new Exception("Disabled feature started");
+        WriteReport(report,new{ok=true,connectsWhenOpened=true,buttonUsesSameConnection=true,retryAfterDecline=true,failedAttachmentNotSuccess=true,disabledStateRespected=true,originalAppTouched=false});
+      }
+      return 0;
+    }catch(Exception error){WriteReport(report,new{ok=false,error=error.Message,originalAppTouched=false});return 1;}
+  }
   static int FeedbackSelfTest(string report){
     try{
       selfTesting=true;
