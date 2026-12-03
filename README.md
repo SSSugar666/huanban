@@ -24,7 +24,7 @@
 
 **[下载 Windows x64 安装包（EXE，约 38 MB）](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.23/Huanban-0.6.0-preview.23-windows-x64.exe)**
 
-[备用下载：Gitee](https://gitee.com/sssugar0310/codex-account-menu/releases/download/v0.6.0-preview.23/Huanban-0.6.0-preview.23-windows-x64.exe) · [SHA256 校验文件](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.23/Huanban-0.6.0-preview.23-windows-x64.exe.sha256) · [完整发布说明](https://github.com/SSSugar666/huanban/releases/tag/v0.6.0-preview.23)
+[Gitee 发布页](https://gitee.com/sssugar0310/codex-account-menu/releases/v0.6.0-preview.23) · [SHA256 校验文件](https://github.com/SSSugar666/huanban/releases/download/v0.6.0-preview.23/Huanban-0.6.0-preview.23-windows-x64.exe.sha256) · [完整发布说明](https://github.com/SSSugar666/huanban/releases/tag/v0.6.0-preview.23)
 
 | 系统与架构         | 支持状态 | 安装包                                                                                                                           |
 | :----------------- | :------- | :------------------------------------------------------------------------------------------------------------------------------- |
