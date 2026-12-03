@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0-preview.22
+
+- Recheck the original GUI identity when restoring its listener or window fails. A process that exited or whose PID was reused no longer blocks a subsequent launch with a stale managed-session error.
+- Preserve live or unreadable original sessions, including explicit shutdown refusals, instead of starting a competing client.
+- Add regression checks for exit races, PID reuse and protected live sessions.
+
 ## 0.6.0-preview.21
 
 - Add an experimental macOS Apple Silicon application and DMG with per-user installation, login startup, status controls and removal that retains encrypted accounts.

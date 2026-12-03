@@ -1,6 +1,6 @@
 {
   "name": "codex-account-menu-local",
-  "version": "0.6.0-preview.21",
+  "version": "0.6.0-preview.22",
   "private": true,
   "type": "module",
   "scripts": {

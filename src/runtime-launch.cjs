@@ -16,7 +16,7 @@ const data = path.join(process.env.LOCALAPPDATA, 'CodexAccountMenu');
 const sessions = path.join(data, 'RuntimeSessions');
 const activeFile = path.join(sessions, 'active.json');
 const settingsFile=path.join(data,'integration.json');
-const runtimeVersion = '0.6.0-preview.21';
+const runtimeVersion = '0.6.0-preview.22';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function nativeHost(action,input,fallback){
   const exe=path.join(base,'bin','RuntimeHost.exe');
@@ -122,7 +122,7 @@ async function choosePort() {
 }
 async function existing(info,{allowOlder=false,autoTarget=null}={}) {
   if (!fs.existsSync(activeFile)) return false;
-  let matched=false;
+  let matched=false, identity=null;
   try {
     noLinks(activeFile);
     const active = JSON.parse(fs.readFileSync(activeFile, 'utf8'));
@@ -137,6 +137,7 @@ async function existing(info,{allowOlder=false,autoTarget=null}={}) {
     noLinks(active.plan);
     const plan = JSON.parse(fs.readFileSync(active.plan, 'utf8'));
     if (!allowOlder&&plan.runtimeVersion !== runtimeVersion) return false;
+    identity={pid:plan.guiPid,created:active.guiCreated};
     const processInfo = await inspectProcess(plan.guiPid,info.appExe);
     if (
       !processInfo ||
@@ -174,6 +175,15 @@ async function existing(info,{allowOlder=false,autoTarget=null}={}) {
     }
     return true;
   } catch (error) {
+    // The original can exit between inspection and port/window validation.
+    // A dead session must not block the next launch indefinitely. An alive
+    // session with an unavailable bridge remains protected from replacement.
+    if(identity&&error.message!=='NORMAL_RESTART_DECLINED'){
+      let current;
+      try{current=await inspectProcess(identity.pid,info.appExe);}catch{}
+      if(current===null||current&&
+        (current.path!==info.appExe||current.created!==identity.created))return false;
+    }
     if (error.preserveSession) throw error;
     if(matched){const preserve=Error('MANAGED_SESSION_UNCONFIRMED');preserve.preserveSession=true;throw preserve;}
     return false;

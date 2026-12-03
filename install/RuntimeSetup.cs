@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -17,10 +17,10 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("换班")]
 [assembly: AssemblyVersion("0.6.0.0")]
 [assembly: AssemblyFileVersion("0.6.0.20")]
-[assembly: AssemblyInformationalVersion("0.6.0-preview.21")]
+[assembly: AssemblyInformationalVersion("0.6.0-preview.22")]
 
 internal sealed class RuntimeSetup : Form {
-  const string Version="0.6.0-preview.21";
+  const string Version="0.6.0-preview.22";
 #if CONTROL
   static readonly bool ControlBuild=true;
 #else
